@@ -65,7 +65,7 @@ input[type=range]{flex:1;accent-color:var(--acc);height:36px;margin:0}
   <label class="row"><span>白噪声</span><input id="vn" type="range" min="5" max="100" value="55" aria-label="白噪声音量"></label>
   <label class="row"><span>音乐</span><input id="vm" type="range" min="5" max="100" value="60" aria-label="音乐音量"></label>
   <div class="row"><span>定时关闭</span><div class="chips" id="timers"></div></div>
-  <p class="tnote" id="volnote" hidden>iPhone 上调音量需要零点几秒重新生成声音，也可以直接按手机侧面的音量键。</p>
+  <p class="tnote" id="volnote" hidden>iPhone 上调节音乐音量需要零点几秒重新生成声音，也可以直接按手机侧面的音量键。</p>
 </section>
 
 <style>
@@ -114,7 +114,7 @@ body.paused .eq i{animation-play-state:paused}
 </style>
 <section class="sec">
   <h2>真实录音</h2>
-  <p class="hint">用手机录下爸爸妈妈自己的唏嘘声，或家里吹风机的声音，宝宝最熟悉。录音只保存在这台手机的浏览器里，下次打开还在。</p>
+  <p class="hint">用手机录下爸爸妈妈自己的嘘嘘声，或家里吹风机的声音，宝宝最熟悉。录音只保存在这台手机的浏览器里，下次打开还在。</p>
   <div class="recs" id="recs"></div>
   <input id="recfile" type="file" accept="audio/*" hidden>
 </section>
@@ -162,7 +162,7 @@ body.paused .eq i{animation-play-state:paused}
     <li><strong>音量要小：</strong>白噪声不超过约 50 分贝（大约淋浴水声的程度）。手机离宝宝至少 2 米，不要放进婴儿床。</li>
     <li><strong>配合定时：</strong>宝宝睡熟后 30–60 分钟逐渐关掉，避免整夜大声播放。</li>
     <li><strong>安全睡眠：</strong>仰卧，独立床面，床内不放枕头、被子和毛绒玩具。</li>
-    <li><strong>唏嘘声</strong>适合哭闹时安抚，<strong>羊水声</strong>适合新生儿，<strong>吹风机、风扇</strong>适合长时间入睡。</li>
+    <li><strong>嘘嘘声</strong>适合哭闹时安抚，<strong>羊水声</strong>适合新生儿，<strong>吹风机、风扇</strong>适合长时间入睡。</li>
     <li><strong>添加到主屏幕：</strong>安卓 Chrome 点页面顶部的“安装到手机桌面”（没出现就点右上角 ⋮ 菜单，选“添加到主屏幕”或“安装应用”）；iPhone 用 Safari 打开，点分享按钮，选“添加到主屏幕”。之后像 App 一样全屏打开，没网也能用。</li>
     <li><strong>安卓锁屏播放：</strong>播放时通知栏会出现播放控件，可以直接暂停或继续。若锁屏一段时间后声音停了，到系统设置里把 Chrome 的电池优化改为“不限制”。</li>
     <li><strong>夜里用：</strong>点底部的“黑屏”，屏幕全黑但声音继续，不会被光照醒。</li>
@@ -198,7 +198,7 @@ body.paused .eq i{animation-play-state:paused}
 <div class="night" id="night" role="dialog" aria-label="黑屏模式"><p id="nightTx">轻点两下退出黑屏</p></div>
 
 <div class="toast" id="toast" role="status"></div>
-<audio id="aN" loop playsinline preload="auto"></audio>
+<audio id="aN" playsinline preload="auto"></audio>
 <audio id="aM" loop playsinline preload="auto"></audio>
 
 <script>
@@ -206,7 +206,7 @@ body.paused .eq i{animation-play-state:paused}
 const $=s=>document.querySelector(s);
 const NOISES=[
  {id:'dryer',n:'吹风机',d:'按真实吹风机录音的频谱合成'},
- {id:'shush',n:'唏嘘声',d:'仿真人“嘘——嘘——”，有换气停顿'},
+ {id:'shush',n:'嘘嘘声',d:'真人气息，轻柔连续，无缝循环'},
  {id:'womb',n:'羊水声',d:'低沉水流声＋妈妈心跳'},
  {id:'forest',n:'雨林',d:'雨声、水滴和远处鸟鸣'},
  {id:'rain',n:'小雨',d:'均匀细密的雨声'},
@@ -316,14 +316,14 @@ const CATS=[
   {n:'安睡钢琴',d:'低音区随机钢琴，很慢',gen:'lowpiano'}]}];
 const SR=32000,NLEN=30,store={get(k,d){try{const v=localStorage.getItem('bsb-'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('bsb-'+k,JSON.stringify(v))}catch(e){}}};
 const aN=$('#aN'),aM=$('#aM');
-// iPhone ignores audio.volume, so on iOS the volume is baked into the generated sound
+// iPhone ignores audio.volume, so music volume is baked into its generated sound (noise uses a GainNode).
 const FIXEDVOL=(()=>{const a=document.createElement('audio');a.volume=.5;return a.volume!==.5})();
 if(FIXEDVOL)$('#volnote').hidden=false;
 let tab=store.get('tab',0),noise=null,music=null,paused=false,loading=null,timerEnd=0,tSel=0,tId=0,fadeK=1,wake=null;
 $('#vn').value=store.get('vn',55);$('#vm').value=store.get('vm',60);
 const vol=w=>{const v=$(w==='n'?'#vn':'#vm').value/100;return v*v};
 
-/* ---------- sound generation (offline, then played by a normal <audio> element so it keeps going when the phone locks) ---------- */
+/* ---------- sound generation (offline; noises loop in Web Audio and stream to <audio> for background playback) ---------- */
 function noiseArr(type,len){const d=new Float32Array(len);let b0=0,b1=0,b2=0,b3=0,b4=0,b5=0,b6=0,last=0;
   for(let i=0;i<len;i++){const w=Math.random()*2-1;
     if(type==='white')d[i]=w*.5;
@@ -356,21 +356,6 @@ const RECIPE={
     const bl=c.createOscillator(),bg=c.createGain();bl.frequency.value=2310;bg.gain.value=.006;bl.connect(bg);bg.connect(o);bl.start(0);
     g.lfo(11/30,1.6,m.frequency);g.lfo(11/30,11,bl.frequency);
     for(const [f,a] of [[100,.014],[200,.007],[300,.003]]){const h=c.createOscillator(),hg=c.createGain();h.frequency.value=f;hg.gain.value=a;h.connect(hg);hg.connect(o);h.start(0)}},
-  // shush: a real "shh" is breath noise shaped by the mouth, strongest near 2.5–3.5 kHz, in uneven groups with a quiet in-breath
-  shush(c,o,T,g){
-    const ev=[];let t=.3;
-    while(true){const n=3+Math.random()*3|0;let grp=[];
-      for(let k=0;k<n;k++){const d=.7+Math.random()*.45;grp.push(['s',t,d,2500+Math.random()*700,.8+Math.random()*.25]);t+=d+.18+Math.random()*.14}
-      const br=['b',t+.05,.5+Math.random()*.15];t+=.95+Math.random()*.2;
-      if(t>29.7)break;ev.push(...grp,br)}
-    ev.push(...ev.filter(e=>e[1]<1.5).map(e=>{const x=e.slice();x[1]+=30;return x})); // repeat the opening so the loop point is seamless
-    for(const e of ev){
-      if(e[0]==='s'){const [,st,d,f,a]=e,s=g.src('white',d+.15),env=c.createGain();
-        const ch=[g.F('highpass',1100),g.pk(f,10,1.1),g.pk(f*1.9,3,2),g.pk(f*.55,3,1),g.F('lowpass',8500)];let p=s;for(const x of ch){p.connect(x);p=x}p.connect(env);env.connect(o);
-        env.gain.setValueAtTime(0,st);env.gain.linearRampToValueAtTime(a*.9,st+.09);env.gain.linearRampToValueAtTime(a,st+d*.4);env.gain.linearRampToValueAtTime(a*.8,st+d-.14);env.gain.linearRampToValueAtTime(0,st+d);
-        s.start(st);s.stop(st+d+.1)}
-      else{const [,st,d]=e,s=g.src('pink',d+.1),bp=g.F('bandpass',1000,.6),env=c.createGain();s.connect(bp);bp.connect(env);env.connect(o);
-        env.gain.setValueAtTime(0,st);env.gain.linearRampToValueAtTime(.22,st+d*.55);env.gain.linearRampToValueAtTime(0,st+d);s.start(st);s.stop(st+d+.05)}}},
   womb(c,o,T,g){const a=g.chain(o,'brown',T,[g.F('lowpass',320)],1.3);g.lfo(.2,.35,a.gain);for(let t=.1;t<T;t+=60/70){g.blip(o,58,t,.22,.7,'sine',38);g.blip(o,52,t+.3,.2,.45,'sine',36)}},
   forest(c,o,T,g){g.chain(o,'pink',T,[g.F('highpass',600),g.F('lowpass',6000)],.5);g.chain(o,'brown',T,[g.F('lowpass',400)],.3);
     g.drops(o,T,21,.05,.17);
@@ -414,17 +399,28 @@ async function renderSong(s){
   for(let i=0;i<d.length-n&&i<n;i++)out[i]+=d[n+i]; // wrap the reverb tail onto the start
   return norm(out,'peak',.85);
 }
-// the hair dryer is synthesised offline from a measured spectrum (exactly 30 s periodic), shipped as dryer.mp3
+// Blend the tail into the opening without inserting silence or fading the whole loop out.
+function seamlessLoop(d,x=SR){const n=d.length-x,out=d.slice(0,n);
+  for(let i=0;i<x;i++){const k=i/x;out[i]=d[i]*Math.sqrt(k)+d[n+i]*Math.sqrt(1-k)}
+  return out;
+}
+// MP3 decoding/cropping can leave a discontinuity even in a periodic source.
 async function loadDryer(){const ab=await (await fetch('dryer.mp3')).arrayBuffer(),oc=new OfflineAudioContext(1,1,SR);
   const b=await new Promise((res,rej)=>{const p=oc.decodeAudioData(ab,res,rej);if(p&&p.then)p.then(res,rej)});
-  const s=Math.floor(SR*.5),d=b.getChannelData(0);if(d.length<s+NLEN*SR)throw new Error('short');return norm(d.slice(s,s+NLEN*SR),'rms',.13)}
+  const s=Math.floor(SR*.5),d=b.getChannelData(0);if(d.length<s+NLEN*SR)throw new Error('short');return norm(seamlessLoop(d.slice(s,s+NLEN*SR)),'rms',.13)}
+// Taken from the supplied reference video: three complete phrases, with a 120 ms
+// raised-cosine overlap already baked in. PCM avoids encoder padding at the seam.
+async function loadShush(){const res=await fetch('shush.wav');if(!res.ok)throw new Error('shush file');
+  const ab=await res.arrayBuffer(),oc=new OfflineAudioContext(1,1,SR);
+  const b=await new Promise((res,rej)=>{const p=oc.decodeAudioData(ab,res,rej);if(p&&p.then)p.then(res,rej)});
+  if(b.length<SR*2)throw new Error('short');return norm(b.getChannelData(0),'rms',.13)}
 async function renderNoise(id){
+  if(id==='shush')return loadShush();
   if(id==='dryer'){try{return await loadDryer()}catch(e){console.warn('dryer file',e)}}
   const T=NLEN+1,c=new OfflineAudioContext(1,T*SR,SR),o=c.createGain();o.connect(c.destination);
   RECIPE[id](c,o,T,G(c));
-  const d=(await c.startRendering()).getChannelData(0),n=NLEN*SR,out=d.slice(0,n);
-  for(let i=0;i<SR;i++){const k=i/SR;out[i]=d[i]*Math.sqrt(k)+d[n+i]*Math.sqrt(1-k)} // crossfade the loop seam
-  return norm(out,'rms',.13);
+  const d=(await c.startRendering()).getChannelData(0);
+  return norm(seamlessLoop(d),'rms',.13);
 }
 function norm(d,mode,target){let m=0;if(mode==='rms'){for(let i=0;i<d.length;i++)m+=d[i]*d[i];m=Math.sqrt(m/d.length)}else for(let i=0;i<d.length;i++)m=Math.max(m,Math.abs(d[i]));
   let k=m?target/m:1,pk=0;for(let i=0;i<d.length;i++)pk=Math.max(pk,Math.abs(d[i]));if(pk*k>.95)k=.95/pk;for(let i=0;i<d.length;i++)d[i]*=k;return d}
@@ -433,9 +429,14 @@ function wav(d,gain){const n=d.length,b=new ArrayBuffer(44+n*2),v=new DataView(b
   v.setUint32(24,SR,true);v.setUint32(28,SR*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);
   for(let i=0;i<n;i++){const s=Math.max(-1,Math.min(1,d[i]*gain));v.setInt16(44+i*2,s*32767,true)}
   return URL.createObjectURL(new Blob([b],{type:'audio/wav'}))}
-const raw={},urls={};
+const raw={},urls={},jobs={};
+async function getRaw(key,make){
+  if(raw[key])return raw[key];
+  if(!jobs[key]){const job=Promise.resolve().then(make).then(d=>{if(jobs[key]===job)raw[key]=d;return d}).finally(()=>{if(jobs[key]===job)delete jobs[key]});jobs[key]=job}
+  return jobs[key];
+}
 async function getUrl(key,make,w){
-  if(!raw[key])raw[key]=await make();
+  await getRaw(key,make);
   const g=FIXEDVOL?Math.round(vol(w)*100)/100:1,k=key+'@'+g;
   if(!urls[k]){for(const o in urls)if(o.startsWith(key+'@')){URL.revokeObjectURL(urls[o]);delete urls[o]}urls[k]=wav(raw[key],g)}
   return urls[k];
@@ -444,14 +445,39 @@ const SILENT=wav(new Float32Array(SR/4),1);
 function bless(a){if(!a.src){a.src=SILENT;a.play().catch(()=>{})}} // unlock the element inside the tap, before the async work
 
 /* ---------- playback ---------- */
+let noiseCtx=null,noiseGain=null,noiseStream=null,noiseSource=null;
+const requests={n:0,m:0};
+function prepareNoise(){
+  if(!noiseCtx){const AC=window.AudioContext||window.webkitAudioContext;noiseCtx=new AC();
+    noiseGain=noiseCtx.createGain();noiseGain.gain.value=0;noiseStream=noiseCtx.createMediaStreamDestination();noiseGain.connect(noiseStream);
+    try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}}
+  if(aN.srcObject!==noiseStream.stream)aN.srcObject=noiseStream.stream;
+  applyVol();
+  // Unlock both outputs in the tap, before rendering/decoding finishes.
+  return Promise.all([noiseCtx.resume(),aN.play()]).then(()=>null,e=>e);
+}
+function stopNoiseSource(){if(noiseSource){noiseSource.stop();noiseSource.disconnect();noiseSource=null}}
+function loopNoise(d){
+  stopNoiseSource();
+  const b=noiseCtx.createBuffer(1,d.length,SR);b.copyToChannel(d,0);
+  noiseSource=noiseCtx.createBufferSource();noiseSource.buffer=b;noiseSource.loop=true;
+  noiseSource.connect(noiseGain);noiseSource.start();
+}
+// The element receives one continuous stream; no seeking, ended handler or JS timer at loop boundaries.
+aN.addEventListener('pause',()=>{if(aN.paused&&noiseCtx)noiseCtx.suspend().catch(()=>{})});
+aN.addEventListener('play',()=>{if(!aN.paused&&noiseCtx)noiseCtx.resume().catch(()=>{})});
 async function start(a,w,key,make){
-  bless(a);loading=key;render();
-  try{const u=await getUrl(key,make,w);if(loading!==key)return;
-    a.src=u;applyVol();await a.play();paused=false}
-  catch(e){console.warn(e);if(key.startsWith('n-rec-')){toast('这段录音读不出来或太短，请重新录一次。');if(noise===key.slice(2))noise=null}}
+  const request=++requests[w];paused=false;loading=key;render();
+  try{if(w==='n'){
+      const ready=prepareNoise(),d=await getRaw(key,make);if(requests[w]!==request)return;
+      const error=await ready;if(requests[w]!==request)return;if(error&&!(paused&&error.name==='AbortError'))throw error;
+      loopNoise(d);if(paused){a.pause();await noiseCtx.suspend()}else{await noiseCtx.resume();await a.play()}
+    }else{bless(a);const u=await getUrl(key,make,w);if(requests[w]!==request)return;
+      a.src=u;applyVol();if(!paused)await a.play()}}
+  catch(e){if(requests[w]!==request)return;console.warn(e);if(w==='n'){noise=null;halt(aN);toast(key.startsWith('n-rec-')?'这段录音读不出来或太短，请重新录一次。':'声音暂时无法播放，请再点一次。')}}
   if(loading===key)loading=null;render();
 }
-function halt(a){a.pause();a.removeAttribute('src');a.load()}
+function halt(a){requests[a===aN?'n':'m']++;a.pause();if(a===aN){stopNoiseSource();a.srcObject=null;if(noiseCtx)noiseCtx.suspend().catch(()=>{})}a.removeAttribute('src');a.load()}
 function playNoise(id){buzz();if(noise===id&&!paused){noise=null;halt(aN);loading=null;render();return}
   noise=id;if(paused&&music)aM.play().catch(()=>{});start(aN,'n','n-'+id,()=>id.startsWith('rec-')?decodeRec(id):renderNoise(id));if(!id.startsWith('rec-'))prerender();}
 function playSong(ci,si){buzz();const key='s-'+ci+'-'+si;if(music&&music.key===key&&!paused){music=null;halt(aM);loading=null;render();return}
@@ -459,10 +485,10 @@ function playSong(ci,si){buzz();const key='s-'+ci+'-'+si;if(music&&music.key===k
 const mine=[];
 $('#file').onchange=e=>{for(const f of e.target.files)mine.push({n:f.name.replace(/\.[^.]+$/,''),u:URL.createObjectURL(f)});e.target.value='';render()};
 function playLocal(i){buzz();const key='l-'+i;if(music&&music.key===key&&!paused){music=null;halt(aM);render();return}
-  music={key,name:mine[i].n,local:true};loading=null;aM.src=mine[i].u;applyVol();aM.play().then(()=>{paused=false;render()}).catch(()=>{});render()}
-function applyVol(){const k=fadeK;if(FIXEDVOL){aN.volume=1;aM.volume=1;return}aN.volume=Math.min(1,vol('n')*k);aM.volume=Math.min(1,(music&&music.local?$('#vm').value/100:Math.min(1,vol('m')*1.4))*k)}
+  requests.m++;music={key,name:mine[i].n,local:true};loading=null;aM.src=mine[i].u;applyVol();aM.play().then(()=>{paused=false;render()}).catch(()=>{});render()}
+function applyVol(){const k=fadeK;aN.volume=1;if(noiseGain)noiseGain.gain.setTargetAtTime(vol('n')*k,noiseCtx.currentTime,.02);if(FIXEDVOL){aM.volume=1;return}aM.volume=Math.min(1,(music&&music.local?$('#vm').value/100:Math.min(1,vol('m')*1.4))*k)}
 let vT=0;
-function onVol(w){store.set('v'+w,+$('#v'+w).value);applyVol();if(!FIXEDVOL)return;clearTimeout(vT);vT=setTimeout(async()=>{ // iPhone: regenerate at the new level, keep position
+function onVol(w){store.set('v'+w,+$('#v'+w).value);applyVol();if(w==='n'||!FIXEDVOL)return;clearTimeout(vT);vT=setTimeout(async()=>{ // iPhone music: regenerate at the new level, keep position
   for(const [a,on,ww] of [[aN,noise,'n'],[aM,music,'m']]){if(!on||ww!==w||(on.local))continue;const key=ww==='n'?'n-'+noise:music.key;if(!raw[key])continue;
     const t=a.currentTime,u=await getUrl(key,null,ww);if(a.src!==u){a.src=u;a.currentTime=t;if(!paused)a.play().catch(()=>{})}}},350)}
 $('#vn').oninput=()=>onVol('n');$('#vm').oninput=()=>onVol('m');
@@ -470,14 +496,14 @@ function stopAll(){noise=music=null;loading=null;halt(aN);halt(aM);paused=false;
 function togglePause(){buzz();if(!noise&&!music)return;if(paused){if(noise)aN.play().catch(()=>{});if(music)aM.play().catch(()=>{});paused=false}else{aN.pause();aM.pause();paused=true}render()}
 $('#stopAll').onclick=()=>{buzz();stopAll()};$('#pp').onclick=togglePause;
 // keep the page honest if the system pauses audio (phone call, other app, lock-screen control)
-for(const a of [aN,aM]){a.onpause=()=>{if(a.src&&a.src!==SILENT&&!a.ended&&!loading&&(noise||music)&&aN.paused&&aM.paused){paused=true;render()}};a.onplay=()=>{if(a.src!==SILENT&&paused){paused=false;render()}}}
+for(const a of [aN,aM]){a.onpause=()=>{if((a.src||a.srcObject)&&a.src!==SILENT&&!a.ended&&!loading&&(noise||music)&&aN.paused&&aM.paused){paused=true;render()}};a.onplay=()=>{if(!a.paused&&a.src!==SILENT&&paused){paused=false;render()}}}
 
 /* ---------- timer ---------- */
 const TIMES=[0,15,30,45,60,90];
 function setTimer(m){tSel=m;fadeK=1;clearInterval(tId);timerEnd=m?Date.now()+m*60000:0;if(m)tId=setInterval(tick,1000);applyVol();tick();drawTimers()}
 function tick(){if(!timerEnd){$('#left').textContent=status2();return}const s=Math.max(0,Math.round((timerEnd-Date.now())/1000));
   $('#left').textContent=`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')} 后渐渐关闭`;
-  if(s<=30&&!FIXEDVOL){fadeK=s/30;applyVol()}
+  if(s<=30){fadeK=s/30;applyVol()}
   if(s===0){const keep=tSel;stopAll();tSel=0;drawTimers();$('#left').textContent=`已按定时 ${keep} 分钟关闭`}}
 function drawTimers(){$('#timers').innerHTML=TIMES.map(m=>`<button class="chip${m===tSel?' sel':''}" data-m="${m}" aria-pressed="${m===tSel}">${m?m+' 分钟':'不定时'}</button>`).join('')}
 $('#timers').onclick=e=>{const b=e.target.closest('[data-m]');if(b){buzz();setTimer(+b.dataset.m)}};
@@ -496,11 +522,11 @@ night.addEventListener('click',()=>{const now=Date.now();if(now-lastTap<450){nig
 let pre=false;
 function prerender(){if(pre)return;pre=true;const ids=NOISES.map(n=>'n-'+n.id);let i=0;
   const next=()=>{while(i<ids.length&&raw[ids[i]])i++;if(i>=ids.length)return;const id=ids[i].slice(2);
-    renderNoise(id).then(d=>{raw['n-'+id]=raw['n-'+id]||d;setTimeout(next,400)}).catch(()=>{})};setTimeout(next,1500)}
+    getRaw('n-'+id,()=>renderNoise(id)).finally(()=>setTimeout(next,400)).catch(()=>{})};setTimeout(next,1500)}
 
 /* ---------- real recordings: kept in this browser with IndexedDB ---------- */
 const RECS=[
- {id:'rec-shush',n:'我自己的唏嘘声',tip:'手机离嘴 20 厘米左右，对着它连续“嘘——嘘——”20–30 秒，中间自然换气。'},
+ {id:'rec-shush',n:'我自己的嘘嘘声',tip:'手机离嘴 20 厘米左右，对着它连续“嘘——嘘——”20–30 秒，中间自然换气。'},
  {id:'rec-dryer',n:'家里的吹风机',tip:'打开吹风机（建议用冷风档），手机放在 1 米左右，录 20–30 秒。'}];
 const nameOf=id=>(NOISES.find(n=>n.id===id)||RECS.find(n=>n.id===id)).n;
 const recs={};let recSt=null,delAsk=null,delT=0,pendingSlot=null,toastT=0;
@@ -508,7 +534,7 @@ const idb=(()=>{let p;const open=()=>p||(p=new Promise((res,rej)=>{const r=index
   const tx=(m,f)=>open().then(db=>new Promise((res,rej)=>{const t=db.transaction('rec',m),q=f(t.objectStore('rec'));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)}));
   return {get:k=>tx('readonly',s=>s.get(k)),put:(k,v)=>tx('readwrite',s=>s.put(v,k)),del:k=>tx('readwrite',s=>s.delete(k))}})();
 function toast(t,ms=3500){const el=$('#toast');el.textContent=t;el.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('show'),ms)}
-function forget(id){const k='n-'+id;delete raw[k];for(const o in urls)if(o.startsWith(k+'@')){URL.revokeObjectURL(urls[o]);delete urls[o]}}
+function forget(id){const k='n-'+id;delete raw[k];delete jobs[k];for(const o in urls)if(o.startsWith(k+'@')){URL.revokeObjectURL(urls[o]);delete urls[o]}}
 async function saveRec(id,v){recs[id]=v;forget(id);if(noise===id){noise=null;halt(aN)}try{await idb.put(id,v)}catch(e){toast('录音可以播放，但这台手机的浏览器没能保存，下次打开需要重录。')}render()}
 async function decodeRec(id){ // decode, trim the button clicks, loudness-match, and crossfade into a smooth loop
   const ab=await recs[id].blob.arrayBuffer(),oc=new OfflineAudioContext(1,1,SR);
@@ -516,9 +542,7 @@ async function decodeRec(id){ // decode, trim the button clicks, loudness-match,
   let d=new Float32Array(b.length);for(let ch=0;ch<b.numberOfChannels;ch++){const x=b.getChannelData(ch);for(let i=0;i<d.length;i++)d[i]+=x[i]/b.numberOfChannels}
   const cut=Math.floor(SR*.35);if(d.length>cut*4)d=d.slice(cut,d.length-cut);
   if(d.length<SR*2)throw new Error('short');
-  const X=Math.min(SR,Math.floor(d.length/4)),n=d.length-X,out=d.slice(0,n);
-  for(let i=0;i<X;i++){const k=i/X;out[i]=d[i]*Math.sqrt(k)+d[n+i]*Math.sqrt(1-k)}
-  return norm(out,'rms',.12);
+  return norm(seamlessLoop(d,Math.min(SR,Math.floor(d.length/4))),'rms',.12);
 }
 async function startRec(id){
   if(recSt){if(recSt.id===id)stopRec();return}
