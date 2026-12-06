@@ -1,0 +1,30 @@
+{
+ "name": "东东宝宝哄睡声音盒",
+ "short_name": "东东哄睡",
+ "description": "东东宝宝专属的哄睡白噪声、儿歌与助眠音乐",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "orientation": "portrait",
+ "background_color": "#151633",
+ "theme_color": "#151633",
+ "lang": "zh-CN",
+ "icons": [
+  {
+   "src": "icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  },
+  {
+   "src": "icon-maskable-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}

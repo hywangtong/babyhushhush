@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#151633">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="东东哄睡">
+<meta name="format-detection" content="telephone=no">
+<meta name="description" content="东东宝宝专属的哄睡白噪声、儿歌、摇篮曲与古典音乐，一点就播放，支持锁屏播放与定时关闭。">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>东东宝宝哄睡声音盒</title>
+<style>
+/* VOICE: tender, quiet, one hand at 3am
+   IDEA: a bedside night-light music box
+   PICTURE: a glowing moon that breathes while sound plays; the button grid itself
+   COLOUR and TYPE: deep nursery indigo, moon cream, soft peach accent; system Songti titles, system sans body
+   LAYOUT: one column, thumb-sized tiles, a player bar pinned at the bottom within thumb reach */
+:root{color-scheme:dark;--bg:#151633;--card:#1f2148;--card2:#292c5c;--ink:#f1ecdf;--mute:#a9a8c8;--moon:#f3e6c4;--acc:#f2a68a;--line:#35386b;--sb:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%;background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent;overscroll-behavior-y:none}
+h1,h2{font-family:"Songti SC","STSong","Noto Serif CJK SC","Source Han Serif SC","SimSun",serif;font-weight:700;margin:0;text-wrap:balance}
+.wrap{max-width:760px;margin:0 auto;padding:env(safe-area-inset-top,0px) max(4vw,14px,env(safe-area-inset-right,0px)) calc(150px + var(--sb)) max(4vw,14px,env(safe-area-inset-left,0px))}
+button,label.chip{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+button:focus-visible,input:focus-visible,label.chip:focus-within{outline:2px solid var(--acc);outline-offset:2px}
+button:active{transform:scale(.97)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{display:flex;align-items:center;gap:16px;padding:22px 0 16px}
+.moon{flex:none;width:76px;height:76px;border-radius:50%;background:radial-gradient(circle at 38% 36%,#fff8e6,var(--moon) 55%,#d9c595);box-shadow:0 0 26px 4px rgba(243,230,196,.18);position:relative}
+.moon::after{content:"";position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 70% 64%,rgba(0,0,0,.08) 0 9%,transparent 10%),radial-gradient(circle at 56% 30%,rgba(0,0,0,.06) 0 6%,transparent 7%)}
+body.on .moon{animation:breathe 5s ease-in-out infinite}
+@keyframes breathe{50%{box-shadow:0 0 54px 16px rgba(243,230,196,.32)}}
+.top h1{font-size:clamp(26px,7vw,36px);line-height:1.1}
+.top p{margin:6px 0 0;color:var(--mute);font-size:14px}
+.inst{margin-top:10px;border-color:var(--acc);color:var(--acc)}
+.inst[hidden]{display:none}
+</style>
+<div class="wrap">
+<header class="top">
+  <div class="moon" aria-hidden="true"></div>
+  <div><h1>东东宝宝哄睡声音盒</h1><p>东东宝宝专属 · 点一下播放，再点一下停止</p><button class="chip inst" id="inst" hidden>安装到手机桌面</button></div>
+</header>
+
+<style>
+.ctl{background:var(--card);border-radius:18px;padding:14px 16px;display:grid;gap:10px}
+.row{display:flex;align-items:center;gap:10px}
+.row>span{width:4.2em;color:var(--mute);font-size:14px;flex:none}
+input[type=range]{flex:1;accent-color:var(--acc);height:36px;margin:0}
+.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:2px}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;display:inline-flex;align-items:center;min-height:40px;padding:0 15px;border-radius:20px;border:1px solid var(--line);background:transparent;font-size:15px;white-space:nowrap}
+.chip.sel{background:var(--acc);color:#2a1a14;border-color:var(--acc);font-weight:600}
+.tnote{color:var(--mute);font-size:13px;margin:0}
+</style>
+<section class="ctl" aria-label="音量与定时">
+  <label class="row"><span>白噪声</span><input id="vn" type="range" min="5" max="100" value="55" aria-label="白噪声音量"></label>
+  <label class="row"><span>音乐</span><input id="vm" type="range" min="5" max="100" value="60" aria-label="音乐音量"></label>
+  <div class="row"><span>定时关闭</span><div class="chips" id="timers"></div></div>
+  <p class="tnote" id="volnote" hidden>iPhone 上调音量需要零点几秒重新生成声音，也可以直接按手机侧面的音量键。</p>
+</section>
+
+<style>
+.sec{margin-top:28px}
+.sec h2{font-size:23px;line-height:1.1}
+.hint{color:var(--mute);font-size:13px;margin:6px 0 12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:10px}
+@media(max-width:420px){.grid{grid-template-columns:1fr 1fr}}
+.tile{text-align:left;min-height:88px;padding:13px 14px;border-radius:16px;border:1px solid var(--line);background:var(--card);position:relative;transition:background .2s,border-color .2s}
+.tile b{display:block;font-size:18px;padding-right:22px}
+.tile small{display:block;color:var(--mute);font-size:13px;line-height:1.4;margin-top:4px}
+.tile.on{background:var(--card2);border-color:var(--acc)}
+.tile.on b{color:var(--acc)}
+.eq{position:absolute;right:12px;top:16px;display:none;gap:3px;align-items:flex-end;height:14px}
+.on .eq{display:flex}
+.eq i{width:3px;background:var(--acc);border-radius:2px;animation:eq 1s ease-in-out infinite}
+.eq i:nth-child(2){animation-delay:.3s}.eq i:nth-child(3){animation-delay:.6s}
+body.paused .eq i{animation-play-state:paused}
+@keyframes eq{0%,100%{height:4px}50%{height:14px}}
+.load .eq{display:none}
+.load::after{content:"";position:absolute;right:12px;top:15px;width:14px;height:14px;border:2px solid var(--line);border-top-color:var(--acc);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(1turn)}}
+</style>
+<section class="sec">
+  <h2>白噪声</h2>
+  <p class="hint">可以和下面的音乐同时播放，锁屏后也会继续。</p>
+  <div class="grid" id="noises"></div>
+</section>
+
+<style>
+.recs{display:grid;gap:10px;margin-top:4px}
+.rc{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+.rc.on{border-color:var(--acc);background:var(--card2)}
+.rc b{font-size:17px;display:block}
+.rc .st{color:var(--mute);font-size:13px;display:block;margin:2px 0 10px}
+.rc.on b{color:var(--acc)}
+.rb{display:flex;gap:8px;flex-wrap:wrap}
+.chip.play{border-color:var(--acc);color:var(--acc)}
+.chip.play.sel{color:#2a1a14}
+.chip.live{background:#d9534f;border-color:#d9534f;color:#fff;font-weight:600;font-variant-numeric:tabular-nums}
+.chip.live::before{content:"";width:9px;height:9px;border-radius:50%;background:#fff;margin-right:8px;animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.2}}
+.chip:disabled{opacity:.35}
+.toast{position:fixed;left:50%;bottom:calc(84px + var(--sb));transform:translateX(-50%);z-index:20;max-width:min(92vw,520px);background:var(--moon);color:#1d1b33;padding:10px 16px;border-radius:14px;font-size:14px;line-height:1.45;box-shadow:0 6px 24px rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:opacity .25s}
+.toast.show{opacity:1}
+</style>
+<section class="sec">
+  <h2>真实录音</h2>
+  <p class="hint">用手机录下爸爸妈妈自己的唏嘘声，或家里吹风机的声音，宝宝最熟悉。录音只保存在这台手机的浏览器里，下次打开还在。</p>
+  <div class="recs" id="recs"></div>
+  <input id="recfile" type="file" accept="audio/*" hidden>
+</section>
+
+<style>
+.tabs{position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0;margin:0 -2px}
+.list{display:grid;gap:8px;margin-top:6px}
+.song{display:flex;align-items:center;gap:12px;text-align:left;min-height:62px;padding:10px 14px;border-radius:14px;border:1px solid var(--line);background:var(--card);position:relative;width:100%}
+.song .tx{flex:1}
+.song b{display:block;font-weight:600;line-height:1.3}
+.song small{color:var(--mute);font-size:13px}
+.pl{flex:none;width:36px;height:36px;border-radius:50%;background:var(--card2);display:grid;place-items:center}
+.pl::before{content:"";border-left:11px solid var(--moon);border-top:7px solid transparent;border-bottom:7px solid transparent;margin-left:3px}
+.song.on{border-color:var(--acc);background:var(--card2)}
+.song.on .pl{background:var(--acc)}
+.song.on .pl::before{border:0;width:10px;height:10px;background:#2a1a14;margin:0;border-radius:2px}
+.song .eq{position:static}
+.song.load::after{top:auto;right:16px}
+.song.load .pl{opacity:.4}
+</style>
+<section class="sec">
+  <h2>儿歌与音乐</h2>
+  <p class="hint">公版旋律，八音盒或钢琴音色演奏，自动循环。</p>
+  <div class="chips tabs" id="tabs" role="tablist"></div>
+  <div class="list" id="songs"></div>
+</section>
+
+<section class="sec">
+  <h2>我的音乐</h2>
+  <p class="hint">导入手机里的音频文件（真人演唱的儿歌、完整交响乐录音等），点一下循环播放。文件只在本机使用，刷新页面后需要重新导入。</p>
+  <label class="chip">＋ 导入音频文件<input id="file" type="file" accept="audio/*" multiple hidden></label>
+  <div class="list" id="mine" style="margin-top:10px"></div>
+</section>
+
+<style>
+.tips{background:var(--card);border-radius:18px;padding:16px 18px;margin-top:28px}
+.tips h2{font-size:20px;margin-bottom:6px}
+.tips ul{margin:0;padding-left:1.2em;color:var(--mute);font-size:14px}
+.tips li{margin:6px 0}
+.tips strong{color:var(--ink);font-weight:600}
+</style>
+<section class="tips">
+  <h2>使用小贴士</h2>
+  <ul>
+    <li><strong>音量要小：</strong>白噪声不超过约 50 分贝（大约淋浴水声的程度）。手机离宝宝至少 2 米，不要放进婴儿床。</li>
+    <li><strong>配合定时：</strong>宝宝睡熟后 30–60 分钟逐渐关掉，避免整夜大声播放。</li>
+    <li><strong>安全睡眠：</strong>仰卧，独立床面，床内不放枕头、被子和毛绒玩具。</li>
+    <li><strong>唏嘘声</strong>适合哭闹时安抚，<strong>羊水声</strong>适合新生儿，<strong>吹风机、风扇</strong>适合长时间入睡。</li>
+    <li><strong>添加到主屏幕：</strong>安卓 Chrome 点页面顶部的“安装到手机桌面”（没出现就点右上角 ⋮ 菜单，选“添加到主屏幕”或“安装应用”）；iPhone 用 Safari 打开，点分享按钮，选“添加到主屏幕”。之后像 App 一样全屏打开，没网也能用。</li>
+    <li><strong>安卓锁屏播放：</strong>播放时通知栏会出现播放控件，可以直接暂停或继续。若锁屏一段时间后声音停了，到系统设置里把 Chrome 的电池优化改为“不限制”。</li>
+    <li><strong>夜里用：</strong>点底部的“黑屏”，屏幕全黑但声音继续，不会被光照醒。</li>
+  </ul>
+</section>
+</div>
+
+<style>
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:10;background:rgba(21,22,51,.94);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-top:1px solid var(--line);padding:10px max(14px,env(safe-area-inset-right)) calc(10px + var(--sb)) max(14px,env(safe-area-inset-left))}
+.bar .in{max-width:760px;margin:0 auto;display:flex;align-items:center;gap:10px}
+.now{flex:1;font-size:14px;line-height:1.35;color:var(--mute);overflow:hidden}
+.now b{display:block;color:var(--ink);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px}
+.now .left{color:var(--acc);font-variant-numeric:tabular-nums}
+.bb{flex:none;min-width:48px;height:48px;padding:0 12px;border-radius:24px;border:0;background:var(--card2);font-size:14px;font-weight:600}
+.bb.main{background:var(--acc);color:#2a1a14;min-width:64px}
+.bb:disabled{opacity:.35}
+</style>
+<nav class="bar" aria-label="播放控制">
+  <div class="in">
+    <div class="now" id="now"><b>还没有播放</b><span id="left">选一个声音开始吧</span></div>
+    <button class="bb" id="dark" aria-label="黑屏模式">黑屏</button>
+    <button class="bb" id="stopAll" aria-label="全部停止" disabled>停止</button>
+    <button class="bb main" id="pp" aria-label="暂停或继续" disabled>暂停</button>
+  </div>
+</nav>
+
+<style>
+.night{position:fixed;inset:0;z-index:50;background:#000;display:none;align-items:flex-end;justify-content:center;padding-bottom:calc(40px + var(--sb))}
+.night.show{display:flex}
+.night p{color:#2b2b2b;font-size:14px;margin:0;transition:color .3s}
+.night.hint p{color:#8a8a8a}
+</style>
+<div class="night" id="night" role="dialog" aria-label="黑屏模式"><p id="nightTx">轻点两下退出黑屏</p></div>
+
+<div class="toast" id="toast" role="status"></div>
+<audio id="aN" loop playsinline preload="auto"></audio>
+<audio id="aM" loop playsinline preload="auto"></audio>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const NOISES=[
+ {id:'dryer',n:'吹风机',d:'按真实吹风机录音的频谱合成'},
+ {id:'shush',n:'唏嘘声',d:'仿真人“嘘——嘘——”，有换气停顿'},
+ {id:'womb',n:'羊水声',d:'低沉水流声＋妈妈心跳'},
+ {id:'forest',n:'雨林',d:'雨声、水滴和远处鸟鸣'},
+ {id:'rain',n:'小雨',d:'均匀细密的雨声'},
+ {id:'ocean',n:'海浪',d:'缓慢起伏的潮汐'},
+ {id:'fan',n:'风扇',d:'低沉柔和的气流声'},
+ {id:'white',n:'白噪声',d:'全频段，遮蔽力最强'},
+ {id:'pink',n:'粉红噪声',d:'比白噪声更柔和'},
+ {id:'brown',n:'棕噪声',d:'最低沉，像远处瀑布'}];
+const rep=(s,n)=>Array(n).fill(s).join(' ');
+const arp=(bars,pat,d,times=1)=>bars.map(ch=>rep(pat.map(i=>ch[i]+':'+d).join(' '),times)).join(' ');
+const TW='C4 C4 G4 G4 A4 A4 G4:2 F4 F4 E4 E4 D4 D4 C4:2 G4 G4 F4 F4 E4 E4 D4:2 G4 G4 F4 F4 E4 E4 D4:2 C4 C4 G4 G4 A4 A4 G4:2 F4 F4 E4 E4 D4 D4 C4:2';
+const M={
+ brahms:'E4:.5 E4:.5 G4:2 E4:.5 E4:.5 G4:2 E4:.5 G4:.5 C5 B4:1.5 A4:.5 A4 G4 D4:.5 E4:.5 F4 D4 D4:.5 E4:.5 F4:2 D4:.5 F4:.5 B4:.5 A4:.5 G4 B4 C5:2 C4:.5 C4:.5 C5:2 A4:.5 F4:.5 G4:2 E4:.5 C4:.5 F4 G4 A4 G4:2 C4:.5 C4:.5 C5:2 A4:.5 F4:.5 G4:2 E4:.5 C4:.5 F4 E4 D4 C4:3',
+ silent:'G4:1.5 A4:.5 G4 E4:3 G4:1.5 A4:.5 G4 E4:3 D5:2 D5 B4:3 C5:2 C5 G4:3 A4:2 A4 C5:1.5 B4:.5 A4 G4:1.5 A4:.5 G4 E4:3 A4:2 A4 C5:1.5 B4:.5 A4 G4:1.5 A4:.5 G4 E4:3 D5:2 D5 F5:1.5 D5:.5 B4 C5:3 E5:3 C5 G4 E4 G4:1.5 F4:.5 D4 C4:6',
+ songbie:'G4 E4:.5 G4:.5 C5:2 A4 C5 G4:2 G4 C4:.5 D4:.5 E4 D4:.5 C4:.5 D4:4 G4 E4:.5 G4:.5 C5:1.5 B4:.5 A4 C5 G4:2 G4 D4:.5 E4:.5 F4:1.5 B3:.5 C4:4 A4 C5 C5:2 B4 A4:.5 B4:.5 C5:2 A4:.5 B4:.5 C5:.5 A4:.5 A4:.5 G4:.5 E4:.5 C4:.5 D4:4 G4 E4:.5 G4:.5 C5:1.5 B4:.5 A4 C5 G4:2 G4 D4:.5 E4:.5 F4:1.5 B3:.5 C4:4',
+ jasmine:'E4 E4:.5 G4:.5 A4:.5 C5:.5 C5:.5 A4:.5 G4 G4:.5 A4:.5 G4:2 E4 E4:.5 G4:.5 A4:.5 C5:.5 C5:.5 A4:.5 G4 G4:.5 A4:.5 G4:2 G4 G4 G4 E4:.5 G4:.5 A4 A4 G4:2 E4 D4:.5 E4:.5 G4 E4:.5 D4:.5 C4 C4:.5 D4:.5 C4:2 E4:.5 D4:.5 C4:.5 E4:.5 D4:1.5 E4:.5 G4 A4:.5 C5:.5 G4:2 D4 E4:.5 G4:.5 D4:.5 E4:.5 C4:.5 A3:.5 G3:2 A3 C4 D4:1.5 E4:.5 C4:.5 D4:.5 C4:.5 A3:.5 G3:3',
+ sakura:'A4 A4 B4:2 A4 A4 B4:2 A4 B4 C5 B4 A4 B4:.5 A4:.5 F4:2 E4 C4 E4 F4 E4 E4:.5 C4:.5 B3:2 A4 B4 C5 B4 A4 B4:.5 A4:.5 F4:2 E4 C4 E4 F4 E4 E4:.5 C4:.5 B3:2 A4 A4 B4:2 A4 A4 B4:2 E4 F4 B4:.5 A4:.5 F4 E4:4',
+ green:'A4 C5:2 D5 E5:1.5 F5:.5 E5 D5:2 B4 G4:1.5 A4:.5 B4 C5:2 A4 A4:1.5 G#4:.5 A4 B4:2 G#4 E4:2 A4 C5:2 D5 E5:1.5 F5:.5 E5 D5:2 B4 G4:1.5 A4:.5 B4 C5:1.5 B4:.5 A4 G#4:1.5 F#4:.5 G#4 A4:3',
+ grace:'D4 G4:2 B4:.5 G4:.5 B4:2 A4 G4:2 E4 D4:2 D4 G4:2 B4:.5 G4:.5 B4:2 A4 D5:3 D5:2 B4 D5:1.5 B4:.5 G4 B4:2 A4 G4:2 E4 D4:2 D4 G4:2 B4:.5 G4:.5 B4:2 A4 G4:3',
+ aura:'G3 C4 B3 C4 D4 A3 D4:2 C4 B3 A3 B3 C4:4 G3 C4 B3 C4 D4 A3 D4:2 C4 B3 A3 B3 C4:4 E4 E4 E4:2 E4 E4 E4:2 E4 D4 C4 D4 E4:4 E4 E4 F4 E4 D4 A3 D4:2 C4 B3 E4 D4 C4:4',
+ largo:'E4:1.5 G4:.5 G4:2 E4:1.5 D4:.5 C4:2 D4 E4 G4 E4 D4:4 E4:1.5 G4:.5 G4:2 E4:1.5 D4:.5 C4:2 D4 E4 D4 C4 C4:4',
+ canon:'F#5:2 E5:2 D5:2 C#5:2 B4:2 A4:2 B4:2 C#5:2 D5:2 C#5:2 B4:2 A4:2 G4:2 F#4:2 G4:2 E4:2 D4 F#4 A4 G4 F#4 D4 F#4 E4 D4 B3 D4 A4 G4 B4 A4 G4',
+ night:'G4:1.5 F#4:.5 E4 G4 A4:1.5 G4:.5 F#4 D4 E4:1.5 F#4:.5 G4 E4 F#4:1.5 E4:.5 D4:2 G4:1.5 F#4:.5 E4 G4 A4:1.5 G4:.5 F#4 D4 E4:1.5 F#4:.5 G4 E4 D4 F#4 G4:2'
+};
+const MOON=arp([['G#3','C#4','E4'],['G#3','C#4','E4'],['A3','C#4','E4'],['A3','D4','F#4'],['G#3','C4','F#4'],['G#3','C#4','E4'],['E3','G#3','C#4'],['E3','G#3','C#4']],[0,1,2],'.3333',2);
+const PRE=arp([['C4','E4','G4','C5','E5'],['C4','D4','A4','D5','F5'],['B3','D4','G4','D5','F5'],['C4','E4','G4','C5','E5'],['C4','E4','A4','E5','A5'],['C4','D4','F#4','A4','D5'],['B3','D4','G4','D5','G5'],['B3','C4','E4','G4','C5'],['A3','C4','E4','G4','C5'],['D3','A3','D4','F#4','C5'],['G3','B3','D4','G4','B4'],['C4','E4','G4','C5','E5']],[0,1,2,3,4,2,3,4],'.25',1);
+const CATS=[
+ {n:'中文儿歌',s:[
+  {n:'小星星',d:'一闪一闪亮晶晶',bpm:100,m:TW},
+  {n:'两只老虎',d:'跑得快，跑得快',bpm:110,m:rep('C4 D4 E4 C4',2)+' '+rep('E4 F4 G4:2',2)+' '+rep('G4:.5 A4:.5 G4:.5 F4:.5 E4 C4',2)+' '+rep('C4 G3 C4:2',2)},
+  {n:'新年好',d:'新年好呀，新年好呀',bpm:120,m:'C4:.5 C4:.5 C4 G3 E4:.5 E4:.5 E4 C4 C4:.5 E4:.5 G4 G4 F4:.5 E4:.5 D4:2 D4:.5 E4:.5 F4 F4 E4:.5 D4:.5 E4 C4 C4:.5 E4:.5 D4 G3 B3:.5 D4:.5 C4:2'},
+  {n:'小蜜蜂',d:'嗡嗡嗡，大家一起勤做工',bpm:116,m:'G4 E4 E4:2 F4 D4 D4:2 C4 D4 E4 F4 G4 G4 G4:2 G4 E4 E4:2 F4 D4 D4:2 C4 E4 G4 G4 E4:4 D4 D4 D4 D4 D4 E4 F4:2 E4 E4 E4 E4 E4 F4 G4:2 G4 E4 E4:2 F4 D4 D4:2 C4 E4 G4 G4 C4:4'},
+  {n:'粉刷匠',d:'我是一个粉刷匠',bpm:132,m:'G4 E4 G4 E4 G4 E4 C4:2 D4 F4 E4 D4 G4:4 G4 E4 G4 E4 G4 E4 C4:2 D4 F4 E4 D4 C4:4 D4 D4 F4 F4 E4 C4 G4:2 D4 F4 E4 D4 G4:4 G4 E4 G4 E4 G4 E4 C4:2 D4 F4 E4 D4 C4:4'},
+  {n:'洋娃娃和小熊跳舞',d:'跳呀跳呀一二一',bpm:120,m:'C4 D4 E4 F4 G4 G4 G4:.5 F4:.5 E4 F4 F4 F4:.5 E4:.5 D4 C4 E4 G4:2 C4 D4 E4 F4 G4 G4 G4:.5 F4:.5 E4 F4 F4 F4:.5 E4:.5 D4 C4 E4 C4:2 A4 A4 A4:.5 G4:.5 F4 G4 G4 G4:.5 F4:.5 E4 F4 F4 F4:.5 E4:.5 D4 C4 E4 G4:2 A4 A4 A4:.5 G4:.5 F4 G4 G4 G4:.5 F4:.5 E4 F4 F4 F4:.5 E4:.5 D4 C4 E4 C4:2'},
+  {n:'十个小朋友',d:'一个两个三个小朋友',bpm:116,m:'C4 C4:.5 C4:.5 C4 C4:.5 C4:.5 E4 G4:.5 G4:.5 E4 C4 D4 D4:.5 D4:.5 D4 D4:.5 D4:.5 B3 D4:.5 D4:.5 B3 G3 C4 C4:.5 C4:.5 C4 C4:.5 C4:.5 E4 G4:.5 G4:.5 E4 C4 G4 F4 E4 D4 C4:4'},
+  {n:'小毛驴',d:'我有一只小毛驴',bpm:112,m:'C4:.5 C4:.5 C4:.5 E4:.5 G4:.5 G4:.5 G4:.5 G4:.5 A4:.5 A4:.5 A4:.5 C5:.5 G4:2 F4:.5 F4:.5 F4:.5 A4:.5 E4:.5 E4:.5 E4:.5 E4:.5 D4:.5 D4:.5 D4:.5 D4:.5 G4:2 C4:.5 C4:.5 C4:.5 E4:.5 G4:.5 G4:.5 G4:.5 G4:.5 A4:.5 A4:.5 A4:.5 C5:.5 G4:2 F4:.5 F4:.5 F4:.5 A4:.5 E4:.5 E4:.5 E4:.5 E4:.5 D4:.5 D4:.5 D4:.5 E4:.5 C4:2'},
+  {n:'布谷鸟',d:'布谷，布谷，春天来了',bpm:132,m:'G4:2 E4 G4:2 E4 D4 C4 D4 C4:3 D4 D4 E4 F4:2 D4 E4 E4 F4 G4:2 E4 G4:2 E4 G4:2 E4 F4 E4 D4 C4:3'},
+  {n:'铃儿响叮当',d:'叮叮当，叮叮当',bpm:126,m:'E4 E4 E4:2 E4 E4 E4:2 E4 G4 C4:1.5 D4:.5 E4:4 F4 F4 F4:1.5 F4:.5 F4 E4 E4 E4:.5 E4:.5 E4 D4 D4 E4 D4:2 G4:2 E4 E4 E4:2 E4 E4 E4:2 E4 G4 C4:1.5 D4:.5 E4:4 F4 F4 F4:1.5 F4:.5 F4 E4 E4 E4:.5 E4:.5 G4 G4 F4 D4 C4:4'},
+  {n:'生日快乐',d:'祝你生日快乐',bpm:100,m:'G4:.75 G4:.25 A4 G4 C5 B4:2 G4:.75 G4:.25 A4 G4 D5 C5:2 G4:.75 G4:.25 G5 E5 C5 B4 A4:2 F5:.75 F5:.25 E5 C5 D5 C5:3'},
+  {n:'送别',d:'长亭外，古道边',bpm:76,m:M.songbie},
+  {n:'茉莉花',d:'江苏民歌',bpm:72,m:M.jasmine},
+  {n:'康定情歌',d:'四川民歌 · 跑马溜溜的山上',bpm:92,m:'E4:.5 G4:.5 A4 A4:.5 G4:.5 A4:.5 E4:.5 D4 E4:.5 G4:.5 A4 A4:.5 G4:.5 A4:2 E4:.5 G4:.5 A4 A4:.5 G4:.5 A4:.5 E4:.5 D4 G4:.5 E4:.5 D4:.5 E4:.5 D4:.5 C4:.5 A3:2 D4:.5 E4:.5 D4:.5 C4:.5 A3:.5 D4:.5 C4:.5 A3:.5 G3:.5 A3:.5 C4 A3:2'},
+  {n:'樱花',d:'日本民谣 · 舒缓',bpm:72,m:M.sakura}]},
+ {n:'英文儿歌',s:[
+  {n:'Twinkle Twinkle Little Star',d:'小星星',bpm:100,m:TW,t:'piano'},
+  {n:'Mary Had a Little Lamb',d:'玛丽有只小羊羔',bpm:112,m:'E4 D4 C4 D4 E4 E4 E4:2 D4 D4 D4:2 E4 G4 G4:2 E4 D4 C4 D4 E4 E4 E4 E4 D4 D4 E4 D4 C4:4',t:'piano'},
+  {n:'Row, Row, Row Your Boat',d:'划船歌',bpm:100,m:'C4:1.5 C4:1.5 C4 D4:.5 E4:1.5 E4 D4:.5 E4 F4:.5 G4:3 C5:.5 C5:.5 C5:.5 G4:.5 G4:.5 G4:.5 E4:.5 E4:.5 E4:.5 C4:.5 C4:.5 C4:.5 G4 F4:.5 E4 D4:.5 C4:3',t:'piano'},
+  {n:'Old MacDonald Had a Farm',d:'王老先生有块地',bpm:120,m:'G4 G4 G4 D4 E4 E4 D4:2 B4 B4 A4 A4 G4:3 D4 G4 G4 G4 D4 E4 E4 D4:2 B4 B4 A4 A4 G4:4',t:'piano'},
+  {n:'London Bridge',d:'伦敦桥要倒了',bpm:112,m:'G4:1.5 A4:.5 G4 F4 E4 F4 G4:2 D4 E4 F4:2 E4 F4 G4:2 G4:1.5 A4:.5 G4 F4 E4 F4 G4:2 D4:2 G4:2 E4 C4:3',t:'piano'},
+  {n:'The Wheels on the Bus',d:'公交车的轮子',bpm:120,m:'C4 F4 F4:.5 F4:.5 F4 A4 C5 A4 F4:2 G4 E4 C4:2 C5 A4 F4:2 C4 F4 F4:.5 F4:.5 F4 A4 C5 A4 F4:2 G4:2 C4 C4 F4:3',t:'piano'},
+  {n:'Happy Birthday',d:'生日快乐',bpm:100,m:'G4:.75 G4:.25 A4 G4 C5 B4:2 G4:.75 G4:.25 A4 G4 D5 C5:2 G4:.75 G4:.25 G5 E5 C5 B4 A4:2 F5:.75 F5:.25 E5 C5 D5 C5:3',t:'piano'},
+  {n:'If You\'re Happy and You Know It',d:'如果感到幸福你就拍拍手',bpm:120,m:'G3:.5 G3:.5 C4 C4 C4 C4 B3:.5 C4:.5 D4:2 G3:.5 G3:.5 D4 D4 D4 D4 C4:.5 D4:.5 E4:2 E4:.5 E4:.5 F4 F4 F4 D4:.5 D4:.5 E4 E4 E4 C4 C4:.5 C4:.5 D4 D4 D4 C4:.5 B3:.5 C4:3',t:'piano'},
+  {n:'Bingo',d:'农夫的小狗宾果',bpm:126,m:'G3 C4 C4 G3 G3 A3 A3 G3 G3:.5 C4:.5 C4 D4 D4 E4:2 C4:2 E4 E4 F4:2 D4 D4 E4:2 C4 C4 D4:2 B3 G3 A3 B3 C4:2 C4:2',t:'piano'},
+  {n:'The Itsy Bitsy Spider',d:'小蜘蛛爬水管',bpm:100,m:'G3:.5 C4 C4:.5 C4 D4:.5 E4:1.5 E4 E4:.5 D4 C4:.5 D4 E4:.5 C4:3 E4:1.5 E4 F4:.5 G4:3 G4 F4:.5 E4 F4:.5 G4 E4:.5 C4:3 C4:1.5 C4 D4:.5 E4:1.5 E4 D4:.5 C4 D4:.5 E4 C4:.5 G3:3 G3:.5 C4 C4:.5 C4 D4:.5 E4:1.5 E4 E4:.5 D4 C4:.5 D4 E4:.5 C4:3',t:'piano'},
+  {n:'Yankee Doodle',d:'扬基歌',bpm:120,m:'C4 C4 D4 E4 C4 E4 D4 G3 C4 C4 D4 E4 C4:2 B3:2 C4 C4 D4 E4 F4 E4 D4 C4 B3 G3 A3 B3 C4:2 C4:2',t:'piano'},
+  {n:'We Wish You a Merry Christmas',d:'祝你圣诞快乐',bpm:120,m:'G3 C4 C4:.5 D4:.5 C4:.5 B3:.5 A3 A3 A3 D4 D4:.5 E4:.5 D4:.5 C4:.5 B3 G3 G3 E4 E4:.5 F4:.5 E4:.5 D4:.5 C4 A3 G3:.5 G3:.5 A3 D4 B3 C4:3',t:'piano'},
+  {n:'Hot Cross Buns',d:'热十字面包',bpm:100,m:'E4 D4 C4:2 E4 D4 C4:2 C4:.5 C4:.5 C4:.5 C4:.5 D4:.5 D4:.5 D4:.5 D4:.5 E4 D4 C4:2',t:'piano'},
+  {n:'Skip to My Lou',d:'跳到我身边',bpm:120,m:'E4 E4 C4 C4 E4 E4 G4:2 D4 D4 B3 B3 D4 D4 F4:2 E4 E4 C4 C4 E4 E4 G4:2 D4 F4 E4 D4 C4:4',t:'piano'},
+  {n:'The Farmer in the Dell',d:'农夫在山谷',bpm:110,m:'G3:.5 C4 C4:.5 C4 C4:.5 C4:1.5 D4 E4:.5 E4 E4:.5 E4:1.5 G4 G4:.5 A4 G4:.5 E4 C4:.5 D4 E4:.5 E4 D4:.5 D4 E4:.5 C4:3',t:'piano'}]},
+ {n:'经典英文歌',s:[
+  {n:'Amazing Grace',d:'奇异恩典',bpm:72,m:M.grace,t:'piano'},
+  {n:'Auld Lang Syne',d:'友谊地久天长',bpm:76,m:'G3 C4:1.5 C4:.5 C4 E4 D4:1.5 C4:.5 D4 E4:.5 D4:.5 C4:1.5 C4:.5 E4 G4 A4:3 A4 G4:1.5 E4:.5 E4 C4 D4:1.5 C4:.5 D4 E4:.5 D4:.5 C4:1.5 A3:.5 A3 G3 C4:3',t:'piano'},
+  {n:'Greensleeves',d:'绿袖子',bpm:84,m:M.green,t:'piano'},
+  {n:'Oh! Susanna',d:'哦，苏珊娜',bpm:110,m:'C4:.5 D4:.5 E4 G4 G4:1.5 A4:.5 G4 E4 C4:1.5 D4:.5 E4 E4 D4 C4 D4:3 C4:.5 D4:.5 E4 G4 G4:1.5 A4:.5 G4 E4 C4:1.5 D4:.5 E4 E4 D4 D4 C4:4',t:'piano'},
+  {n:'Silent Night',d:'平安夜',bpm:80,m:M.silent,t:'piano'},
+  {n:'Red River Valley',d:'红河谷',bpm:96,m:'G3:.5 C4:.5 E4 E4 E4:1.5 D4:.5 E4 D4 C4:3 G3:.5 C4:.5 E4 C4 E4:1.5 G4:.5 F4 E4 D4:3 G4:.5 F4:.5 E4 E4 D4:1.5 E4:.5 F4 A4 G4:3 F4:.5 F4:.5 E4 E4 D4:1.5 C4:.5 D4 E4 C4:3',t:'piano'},
+  {n:'Old Folks at Home',d:'故乡的亲人（斯瓦尼河）',bpm:80,m:'E4:1.5 D4:.5 C4 E4 D4 C4 C5 A4 C5 G4:2 E4 C4 D4:4 E4:1.5 D4:.5 C4 E4 D4 C4 C5 A4 C5 G4:2 E4 D4:.5 D4:.5 C4:4',t:'piano'},
+  {n:'My Bonnie Lies Over the Ocean',d:'我的邦妮',bpm:100,m:'G3 E4:1.5 D4:.5 C4 D4 C4 A3 G3 E3:2 G3 E4:1.5 D4:.5 C4 C4 B3 C4 D4:3 R:1 G3 E4:1.5 D4:.5 C4 D4 C4 A3 G3 E3:2 G3 A3 D4 C4 B3 A3 B3 C4:3',t:'piano'},
+  {n:'Aura Lee',d:'美国民谣，温柔抒情',bpm:76,m:M.aura,t:'piano'},
+  {n:'Scarborough Fair',d:'斯卡布罗集市（英格兰民谣）',bpm:84,m:'D4:2 D4 A4:2 A4 E4:1.5 F4:.5 E4 D4:3 R:1 A4 C5:2 D5 C5:2 A4 B4 G4 A4:3 R:1 D5:2 D5 D5:2 C5 A4:2 A4 G4 F4:2 E4 C4:2 D4:2 A4 G4 F4 E4 D4 C4 D4:3',t:'piano'},
+  {n:'Daisy Bell',d:'双人自行车',bpm:120,up:-12,m:'G5:3 E5:3 C5:3 G4:3 A4 B4 C5 A4:2 C5 G4:6 D5:3 G5:3 E5:3 C5:3 A4 B4 C5 D5:2 E5 D5:6 E5 F5 E5 D5 G5:2 E5 D5 C5:4 D5 E5:2 C5 A4:2 C5 A4 G4:4 G4 C5:2 E5 D5:2 G4 C5:2 E5 D5 E5 F5 G5 E5 C5 D5:2 G4 C5:5',t:'piano'},
+  {n:'Oh My Darling, Clementine',d:'克莱门汀',bpm:110,m:'C4 C4 C4 G3:2 E4 E4 E4 C4:2 C4 E4 G4:1.5 G4:.5 F4 E4 D4:3 D4 E4 F4:1.5 F4:.5 E4 D4 E4 C4:2 C4 E4 D4:1.5 G3:.5 B3 D4 C4:3',t:'piano'},
+  {n:'Kumbaya',d:'到这里来（灵歌）',bpm:72,m:'C4 E4 G4:2 G4 G4 A4 A4 G4:4 C4 E4 G4:2 G4 G4 F4 E4 D4:4 C4 E4 G4:2 G4 G4 A4 A4 G4:4 F4 E4 D4:2 D4 C4:4',t:'piano'},
+  {n:'Camptown Races',d:'康城赛马',bpm:132,m:'G4 G4 E4 G4 A4 G4 E4:2 E4 D4:3 E4 D4:3 G4 G4 E4 G4 A4 G4 E4:2 D4:2 E4 D4 C4:4',t:'piano'},
+  {n:'When the Saints Go Marching In',d:'圣者进行曲',bpm:120,m:'C4 E4 F4 G4:4 C4 E4 F4 G4:4 C4 E4 F4 G4:2 E4:2 C4:2 E4:2 D4:4 E4 E4 D4 C4:3 C4 E4 G4 G4 F4:3 E4 F4 G4:2 E4:2 C4:2 D4:2 C4:4',t:'piano'}]},
+ {n:'古典交响',s:[
+  {n:'欢乐颂',d:'贝多芬 · 第九交响曲',bpm:96,m:'E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 E4:1.5 D4:.5 D4:2 E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 D4:1.5 C4:.5 C4:2',t:'piano'},
+  {n:'念故乡（广板）',d:'德沃夏克 · 第九交响曲“自新大陆”',bpm:56,m:M.largo,t:'piano'},
+  {n:'第四十号交响曲',d:'莫扎特 · 第一乐章主题',bpm:120,m:'Eb4:.5 D4:.5 D4 Eb4:.5 D4:.5 D4 Eb4:.5 D4:.5 D4 Bb4:2 Bb4:.5 A4:.5 G4 G4:.5 F4:.5 Eb4 Eb4:.5 D4:.5 C4 C4:2 D4:.5 C4:.5 C4 D4:.5 C4:.5 C4 D4:.5 C4:.5 C4 A4:2 A4:.5 G4:.5 F#4 F#4:.5 Eb4:.5 D4 D4:.5 C4:.5 Bb3 Bb3:2',t:'piano'},
+  {n:'惊愕交响曲',d:'海顿 · 第二乐章主题',bpm:100,m:'C4 C4 E4 E4 G4 G4 E4:2 F4 F4 D4 D4 B3 B3 G3:2 C4 C4 E4 E4 G4 G4 C5:2 A4 A4 F4 F4 D4 B3 C4:2',t:'piano'},
+  {n:'晨景',d:'格里格 · 培尔·金特组曲',bpm:66,m:'G4 E4:.5 D4:.5 C4:.5 D4:.5 E4:.5 G4:.5 E4:.5 D4:.5 C4:.5 D4:.5 E4:.25 D4:.25 E4:.25 G4:.25 E4:.5 G4:.5 A4:.5 E4:.5 A4:.5 G4:.5 E4:.5 D4:.5 C4:2',t:'piano'},
+  {n:'天鹅湖',d:'柴可夫斯基 · 天鹅主题',bpm:72,m:'F#4:3 B3:.5 C#4:.5 D4:.5 E4:.5 F#4:1.5 D4:.5 F#4:1.5 D4:.5 F#4:1.5 B3:.5 D4:.5 B3:.5 G3:.5 D4:.5 B3:4',t:'piano'},
+  {n:'春（四季）',d:'维瓦尔第 · 第一乐章',bpm:100,m:'E4 G#4 G#4 G#4 F#4:.5 E4:.5 B4:3 B4:.5 A4:.5 G#4 G#4 G#4 F#4:.5 E4:.5 B4:3 B4:.5 A4:.5 G#4 A4 B4 A4 G#4 F#4:2 E4:3',t:'piano'},
+  {n:'G大调弦乐小夜曲',d:'莫扎特',bpm:112,m:'G4 R:.5 D4:.5 G4 R:.5 D4:.5 G4:.5 D4:.5 G4:.5 B4:.5 D5:2 C5 R:.5 A4:.5 C5 R:.5 A4:.5 C5:.5 A4:.5 F#4:.5 A4:.5 D4:2',t:'piano'},
+  {n:'D大调卡农',d:'帕赫贝尔',bpm:66,m:M.canon,t:'piano'},
+  {n:'C大调前奏曲',d:'巴赫 · 平均律第一首',bpm:60,m:PRE,t:'piano'},
+  {n:'耶稣，世人仰望的喜悦',d:'巴赫 · 康塔塔147',bpm:126,m:'G4:.5 A4:.5 B4:.5 D5:.5 C5:.5 C5:.5 E5:.5 D5:.5 D5:.5 G5:.5 F#5:.5 G5:.5 D5:.5 B4:.5 G4:.5 A4:.5 B4:.5 C5:.5 D5:.5 E5:.5 D5:.5 C5:.5 B4:.5 A4:.5 B4:.5 G4:.5 F#4:.5 G4:.5 A4:.5 D4:.5 F#4:.5 A4:.5 C5:.5 B4:.5 A4:.5 B4:.5 G4:1.5',t:'piano'},
+  {n:'G大调小步舞曲',d:'巴赫',bpm:108,m:'D5 G4:.5 A4:.5 B4:.5 C5:.5 D5 G4 G4 E5 C5:.5 D5:.5 E5:.5 F#5:.5 G5 G4 G4 C5 D5:.5 C5:.5 B4:.5 A4:.5 B4 C5:.5 B4:.5 A4:.5 G4:.5 F#4 G4:.5 A4:.5 B4:.5 G4:.5 A4:3 D5 G4:.5 A4:.5 B4:.5 C5:.5 D5 G4 G4 E5 C5:.5 D5:.5 E5:.5 F#5:.5 G5 G4 G4 C5 D5:.5 C5:.5 B4:.5 A4:.5 B4 C5:.5 B4:.5 A4:.5 G4:.5 A4 B4:.5 A4:.5 G4:.5 F#4:.5 G4:3',t:'piano'},
+  {n:'致爱丽丝',d:'贝多芬',bpm:112,m:'E5:.5 D#5:.5 E5:.5 D#5:.5 E5:.5 B4:.5 D5:.5 C5:.5 A4 C4:.5 E4:.5 A4:.5 B4 E4:.5 G#4:.5 B4:.5 C5 E4:.5 E5:.5 D#5:.5 E5:.5 D#5:.5 E5:.5 B4:.5 D5:.5 C5:.5 A4 C4:.5 E4:.5 A4:.5 B4 E4:.5 C5:.5 B4:.5 A4:2',t:'piano'},
+  {n:'月光奏鸣曲',d:'贝多芬 · 第一乐章（慢）',bpm:52,m:MOON,t:'piano'},
+  {n:'吉诺佩蒂第一号',d:'萨蒂 · 安静舒缓',bpm:66,m:'R:3 F#4 A4 G4 F#4 C#4 B3 C#4 D4 A3 F#3:3 F#3:3 F#3:3 R:3 F#4 A4 G4 F#4 C#4 B3 C#4 D4 A3 C#4:3 E4:3 D4:3',t:'piano'}]},
+ {n:'宝宝助眠',s:[
+  {n:'勃拉姆斯摇篮曲',d:'八音盒 · 慢速',bpm:66,m:M.brahms,up:12},
+  {n:'小星星八音盒',d:'高音八音盒 · 很慢',bpm:64,m:TW,up:12},
+  {n:'平安夜八音盒',d:'温柔的三拍子',bpm:60,m:M.silent,up:12},
+  {n:'整夜安眠',d:'威尔士摇篮曲 All Through the Night · 八音盒',bpm:60,m:M.night,up:12},
+  {n:'送别八音盒',d:'长亭外，古道边 · 慢速',bpm:60,m:M.songbie,up:12},
+  {n:'茉莉花八音盒',d:'江苏民歌 · 慢速',bpm:58,m:M.jasmine,up:12},
+  {n:'樱花八音盒',d:'日本民谣 · 慢速',bpm:60,m:M.sakura,up:12},
+  {n:'念故乡八音盒',d:'德沃夏克 · 很慢',bpm:46,m:M.largo,up:12},
+  {n:'卡农八音盒',d:'帕赫贝尔 · 慢速',bpm:52,m:M.canon},
+  {n:'绿袖子八音盒',d:'英格兰民谣 · 慢速',bpm:60,m:M.green},
+  {n:'奇异恩典八音盒',d:'慢速',bpm:56,m:M.grace,up:12},
+  {n:'随机五声八音盒',d:'永不重复的轻柔音符',gen:'penta'},
+  {n:'温暖和弦',d:'缓慢铺开的柔和长音',gen:'pad'},
+  {n:'星空竖琴',d:'慢慢起伏的分解和弦',gen:'harp'},
+  {n:'安睡钢琴',d:'低音区随机钢琴，很慢',gen:'lowpiano'}]}];
+const SR=32000,NLEN=30,store={get(k,d){try{const v=localStorage.getItem('bsb-'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('bsb-'+k,JSON.stringify(v))}catch(e){}}};
+const aN=$('#aN'),aM=$('#aM');
+// iPhone ignores audio.volume, so on iOS the volume is baked into the generated sound
+const FIXEDVOL=(()=>{const a=document.createElement('audio');a.volume=.5;return a.volume!==.5})();
+if(FIXEDVOL)$('#volnote').hidden=false;
+let tab=store.get('tab',0),noise=null,music=null,paused=false,loading=null,timerEnd=0,tSel=0,tId=0,fadeK=1,wake=null;
+$('#vn').value=store.get('vn',55);$('#vm').value=store.get('vm',60);
+const vol=w=>{const v=$(w==='n'?'#vn':'#vm').value/100;return v*v};
+
+/* ---------- sound generation (offline, then played by a normal <audio> element so it keeps going when the phone locks) ---------- */
+function noiseArr(type,len){const d=new Float32Array(len);let b0=0,b1=0,b2=0,b3=0,b4=0,b5=0,b6=0,last=0;
+  for(let i=0;i<len;i++){const w=Math.random()*2-1;
+    if(type==='white')d[i]=w*.5;
+    else if(type==='pink'){b0=.99886*b0+w*.0555179;b1=.99332*b1+w*.0750759;b2=.969*b2+w*.153852;b3=.8665*b3+w*.3104856;b4=.55*b4+w*.5329522;b5=-.7616*b5-w*.016898;d[i]=(b0+b1+b2+b3+b4+b5+b6+w*.5362)*.11;b6=w*.115926}
+    else{last=(last+.02*w)/1.02;d[i]=last*3.5}}return d}
+function G(c){
+  const F=(t,f,q=.7)=>{const n=c.createBiquadFilter();n.type=t;n.frequency.value=f;n.Q.value=q;return n};
+  const buf=(type,sec)=>{const b=c.createBuffer(1,Math.ceil(sec*SR),SR);b.copyToChannel(noiseArr(type,b.length),0);return b};
+  const chain=(out,type,sec,nodes,g)=>{const s=c.createBufferSource();s.buffer=buf(type,sec);let p=s;for(const n of nodes){p.connect(n);p=n}const gg=c.createGain();gg.gain.value=g;p.connect(gg);gg.connect(out);s.start(0);return gg};
+  const lfo=(rate,depth,param)=>{const o=c.createOscillator(),g=c.createGain();o.frequency.value=rate;g.gain.value=depth;o.connect(g);g.connect(param);o.start(0)};
+  const blip=(dest,f,t,len,g,type='sine',f2)=>{const o=c.createOscillator(),e=c.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+len);
+    e.gain.setValueAtTime(0,t);e.gain.linearRampToValueAtTime(g,t+.015);e.gain.exponentialRampToValueAtTime(.0001,t+len);o.connect(e);e.connect(dest);o.start(t);o.stop(t+len+.05)};
+  // raindrops written straight into a buffer: thousands of tiny ticks without thousands of audio nodes
+  const drops=(out,T,perSec,g0,g1)=>{const b=c.createBuffer(1,Math.ceil(T*SR),SR),d=new Float32Array(b.length),L=Math.floor(.04*SR);
+    for(let k=0,n=Math.floor(T*perSec);k<n;k++){const p=Math.random()*(d.length-L)|0,g=g0+Math.random()*(g1-g0),tone=.3+Math.random()*.6;let prev=0,lp=0;
+      for(let i=0;i<L;i++){const w=Math.random()*2-1,hp=w-prev*tone;prev=w;lp+=(hp-lp)*.5;d[p+i]+=lp*g*Math.exp(-i/(L*.18))}}
+    b.copyToChannel(d,0);const s=c.createBufferSource();s.buffer=b;s.connect(out);s.start(0)};
+  const pk=(f,gain,q)=>{const n=c.createBiquadFilter();n.type='peaking';n.frequency.value=f;n.gain.value=gain;n.Q.value=q;return n};
+  const src=(type,sec)=>{const s=c.createBufferSource();s.buffer=buf(type,sec);return s};
+  return {F,chain,lfo,blip,drops,pk,src};
+}
+// every rhythm repeats an exact number of times in 30 s, so the loop point is invisible
+const RECIPE={
+  // hair dryer: turbulent airflow through the nozzle, motor whine with its fan blade tone, 100 Hz mains hum from the heater
+  dryer(c,o,T,g){
+    const air=g.chain(o,'white',T,[g.F('highpass',160),g.pk(850,7,.9),g.pk(2300,5,1.3),g.pk(4200,1,2),g.F('lowpass',5800)],.5);
+    g.lfo(7/30,.035,air.gain);g.lfo(19/30,.025,air.gain);g.lfo(43/30,.015,air.gain); // gentle turbulence, periods fit the 30 s loop
+    g.chain(o,'brown',T,[g.F('lowpass',260)],.35);
+    const m=c.createOscillator(),mb=g.F('bandpass',1300,.6),mg=c.createGain();m.type='sawtooth';m.frequency.value=330;mg.gain.value=.022;m.connect(mb);mb.connect(mg);mg.connect(o);m.start(0);
+    const bl=c.createOscillator(),bg=c.createGain();bl.frequency.value=2310;bg.gain.value=.006;bl.connect(bg);bg.connect(o);bl.start(0);
+    g.lfo(11/30,1.6,m.frequency);g.lfo(11/30,11,bl.frequency);
+    for(const [f,a] of [[100,.014],[200,.007],[300,.003]]){const h=c.createOscillator(),hg=c.createGain();h.frequency.value=f;hg.gain.value=a;h.connect(hg);hg.connect(o);h.start(0)}},
+  // shush: a real "shh" is breath noise shaped by the mouth, strongest near 2.5–3.5 kHz, in uneven groups with a quiet in-breath
+  shush(c,o,T,g){
+    const ev=[];let t=.3;
+    while(true){const n=3+Math.random()*3|0;let grp=[];
+      for(let k=0;k<n;k++){const d=.7+Math.random()*.45;grp.push(['s',t,d,2500+Math.random()*700,.8+Math.random()*.25]);t+=d+.18+Math.random()*.14}
+      const br=['b',t+.05,.5+Math.random()*.15];t+=.95+Math.random()*.2;
+      if(t>29.7)break;ev.push(...grp,br)}
+    ev.push(...ev.filter(e=>e[1]<1.5).map(e=>{const x=e.slice();x[1]+=30;return x})); // repeat the opening so the loop point is seamless
+    for(const e of ev){
+      if(e[0]==='s'){const [,st,d,f,a]=e,s=g.src('white',d+.15),env=c.createGain();
+        const ch=[g.F('highpass',1100),g.pk(f,10,1.1),g.pk(f*1.9,3,2),g.pk(f*.55,3,1),g.F('lowpass',8500)];let p=s;for(const x of ch){p.connect(x);p=x}p.connect(env);env.connect(o);
+        env.gain.setValueAtTime(0,st);env.gain.linearRampToValueAtTime(a*.9,st+.09);env.gain.linearRampToValueAtTime(a,st+d*.4);env.gain.linearRampToValueAtTime(a*.8,st+d-.14);env.gain.linearRampToValueAtTime(0,st+d);
+        s.start(st);s.stop(st+d+.1)}
+      else{const [,st,d]=e,s=g.src('pink',d+.1),bp=g.F('bandpass',1000,.6),env=c.createGain();s.connect(bp);bp.connect(env);env.connect(o);
+        env.gain.setValueAtTime(0,st);env.gain.linearRampToValueAtTime(.22,st+d*.55);env.gain.linearRampToValueAtTime(0,st+d);s.start(st);s.stop(st+d+.05)}}},
+  womb(c,o,T,g){const a=g.chain(o,'brown',T,[g.F('lowpass',320)],1.3);g.lfo(.2,.35,a.gain);for(let t=.1;t<T;t+=60/70){g.blip(o,58,t,.22,.7,'sine',38);g.blip(o,52,t+.3,.2,.45,'sine',36)}},
+  forest(c,o,T,g){g.chain(o,'pink',T,[g.F('highpass',600),g.F('lowpass',6000)],.5);g.chain(o,'brown',T,[g.F('lowpass',400)],.3);
+    g.drops(o,T,21,.05,.17);
+    for(let t=2+Math.random()*3;t<T-1.5;t+=4+Math.random()*6){const n=2+Math.random()*3|0,f=2400+Math.random()*1800;for(let k=0;k<n;k++)g.blip(o,f,t+k*.14,.1,.035,'sine',f*1.5)}},
+  rain(c,o,T,g){g.chain(o,'pink',T,[g.F('lowpass',4500)],.7);g.chain(o,'brown',T,[g.F('lowpass',600)],.35);g.drops(o,T,7.5,.03,.09)},
+  ocean(c,o,T,g){const a=g.chain(o,'brown',T,[g.F('lowpass',900)],.9);g.lfo(.1,.6,a.gain);const b=g.chain(o,'pink',T,[g.F('highpass',1800)],.12);g.lfo(.1,.1,b.gain)},
+  fan(c,o,T,g){g.chain(o,'brown',T,[g.F('lowpass',700)],.9);g.chain(o,'pink',T,[g.F('bandpass',320,1)],.35);const h=c.createOscillator(),hg=c.createGain();h.frequency.value=118;hg.gain.value=.018;h.connect(hg);hg.connect(o);h.start(0)},
+  white(c,o,T,g){g.chain(o,'white',T,[],.35)},
+  pink(c,o,T,g){g.chain(o,'pink',T,[],.6)},
+  brown(c,o,T,g){g.chain(o,'brown',T,[],.9)}};
+
+const SEMI={C:0,D:2,E:4,F:5,G:7,A:9,B:11},hz=m=>440*2**((m-69)/12);
+function parse(str,up=0){return str.trim().split(/\s+/).map(tk=>{const [n,d]=tk.split(':');const dur=d?+d:1;if(n==='R')return [0,dur];
+  const m=n.match(/^([A-G])([#b]?)(\d)$/);return [hz((+m[3]+1)*12+SEMI[m[1]]+(m[2]==='#'?1:m[2]==='b'?-1:0)+up),dur]})}
+const PENTA=[72,74,76,79,81,84,86,88,91,93].map(hz),CHORDS=[[48,55,60,64],[45,52,57,60],[41,48,53,57],[43,50,55,59]];
+function songPlan(s){ // returns loop length in seconds and a writer of notes
+  if(s.gen==='penta'){const ev=[];for(let t=.2;t<46;t+=.55+Math.random()*1.1)ev.push([PENTA[Math.random()*PENTA.length|0],t]);return {L:48,go:(note)=>ev.forEach(([f,t])=>note(f,t,1.2,'box',.13))}}
+  if(s.gen==='lowpiano'){const ev=[];for(let t=.3;t<58;t+=1.1+Math.random()*1.4)ev.push([PENTA[Math.random()*7|0]/4,t]);return {L:60,go:(note)=>ev.forEach(([f,t])=>note(f,t,2.2,'piano',.16))}}
+  if(s.gen==='harp')return {L:64,go:(note,pad)=>{for(let k=0;k<16;k++){const t=k*4,ch=CHORDS[k%4];ch.forEach((m,i)=>note(hz(m+12),t+i*.4,1.6,'box',.1));note(hz(ch[2]+24),t+1.8,1.6,'box',.06);if(k%2==0)pad(hz(ch[0]),t,4)}}};
+  if(s.gen==='pad')return {L:56,go:(note,pad)=>{for(let k=0;k<8;k++){const t=k*7;CHORDS[k%4].forEach(m=>pad(hz(m),t,7));if(Math.random()<.7)note(PENTA[Math.random()*6|0]/2,t+1+Math.random()*3,2,'box',.07)}}};
+  const seq=parse(s.m,s.up||0),spb=60/s.bpm,tone=s.t||'box';let L=.15;seq.forEach(([,d])=>L+=d*spb);L+=2*spb;
+  return {L,go:(note)=>{let t=.15;for(const [f,d] of seq){if(f)note(f,t,d*spb,tone);t+=d*spb}}};
+}
+async function renderSong(s){
+  const P=songPlan(s),TAIL=4,c=new OfflineAudioContext(1,Math.ceil((P.L+TAIL)*SR),SR);
+  const bus=c.createGain();bus.connect(c.destination);
+  const vb=c.createConvolver(),irL=Math.floor(SR*2.8),ir=c.createBuffer(2,irL,SR);for(let ch=0;ch<2;ch++){const d=ir.getChannelData(ch);for(let i=0;i<irL;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/irL,3)}
+  vb.buffer=ir;const wet=c.createGain();wet.gain.value=.35;bus.connect(vb);vb.connect(wet);wet.connect(c.destination);
+  const lpf=f=>{const n=c.createBiquadFilter();n.type='lowpass';n.frequency.value=f;return n};
+  const note=(f,t,len,tone,g=.2)=>{const e=c.createGain();e.connect(bus);
+    const parts=tone==='piano'?[['triangle',1,1],['sine',2,.25],['sine',3,.06]]:[['sine',1,1],['sine',2,.3],['sine',4.2,.08]];
+    const dec=tone==='piano'?Math.max(len*1.1,len<.4?.6:.9):Math.max(len*1.5,1.6);
+    e.gain.setValueAtTime(0,t);e.gain.linearRampToValueAtTime(g,t+.008);e.gain.exponentialRampToValueAtTime(.0005,t+dec);
+    const lp=lpf(tone==='piano'?2600:5000);lp.connect(e);
+    for(const [ty,k,a] of (len<.4?parts.slice(0,2):parts)){if(f*k>SR/2)continue;const o=c.createOscillator(),gg=c.createGain();o.type=ty;o.frequency.value=f*k;gg.gain.value=a;o.connect(gg);gg.connect(lp);o.start(t);o.stop(t+dec+.05)}};
+  const pad=(f,t,len)=>{const e=c.createGain(),lp=lpf(700);lp.connect(e);e.connect(bus);
+    e.gain.setValueAtTime(0,t);e.gain.linearRampToValueAtTime(.05,t+2);e.gain.setValueAtTime(.05,t+len-1);e.gain.linearRampToValueAtTime(0,t+len+1.5);
+    for(const det of[-6,6]){const o=c.createOscillator();o.type='sawtooth';o.frequency.value=f;o.detune.value=det;o.connect(lp);o.start(t);o.stop(t+len+1.6)}};
+  P.go(note,pad);
+  const d=(await c.startRendering()).getChannelData(0),n=Math.ceil(P.L*SR),out=d.slice(0,n);
+  for(let i=0;i<d.length-n&&i<n;i++)out[i]+=d[n+i]; // wrap the reverb tail onto the start
+  return norm(out,'peak',.85);
+}
+// the hair dryer is synthesised offline from a measured spectrum (exactly 30 s periodic), shipped as dryer.mp3
+async function loadDryer(){const ab=await (await fetch('dryer.mp3')).arrayBuffer(),oc=new OfflineAudioContext(1,1,SR);
+  const b=await new Promise((res,rej)=>{const p=oc.decodeAudioData(ab,res,rej);if(p&&p.then)p.then(res,rej)});
+  const s=Math.floor(SR*.5),d=b.getChannelData(0);if(d.length<s+NLEN*SR)throw new Error('short');return norm(d.slice(s,s+NLEN*SR),'rms',.13)}
+async function renderNoise(id){
+  if(id==='dryer'){try{return await loadDryer()}catch(e){console.warn('dryer file',e)}}
+  const T=NLEN+1,c=new OfflineAudioContext(1,T*SR,SR),o=c.createGain();o.connect(c.destination);
+  RECIPE[id](c,o,T,G(c));
+  const d=(await c.startRendering()).getChannelData(0),n=NLEN*SR,out=d.slice(0,n);
+  for(let i=0;i<SR;i++){const k=i/SR;out[i]=d[i]*Math.sqrt(k)+d[n+i]*Math.sqrt(1-k)} // crossfade the loop seam
+  return norm(out,'rms',.13);
+}
+function norm(d,mode,target){let m=0;if(mode==='rms'){for(let i=0;i<d.length;i++)m+=d[i]*d[i];m=Math.sqrt(m/d.length)}else for(let i=0;i<d.length;i++)m=Math.max(m,Math.abs(d[i]));
+  let k=m?target/m:1,pk=0;for(let i=0;i<d.length;i++)pk=Math.max(pk,Math.abs(d[i]));if(pk*k>.95)k=.95/pk;for(let i=0;i<d.length;i++)d[i]*=k;return d}
+function wav(d,gain){const n=d.length,b=new ArrayBuffer(44+n*2),v=new DataView(b),w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
+  w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+  v.setUint32(24,SR,true);v.setUint32(28,SR*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);
+  for(let i=0;i<n;i++){const s=Math.max(-1,Math.min(1,d[i]*gain));v.setInt16(44+i*2,s*32767,true)}
+  return URL.createObjectURL(new Blob([b],{type:'audio/wav'}))}
+const raw={},urls={};
+async function getUrl(key,make,w){
+  if(!raw[key])raw[key]=await make();
+  const g=FIXEDVOL?Math.round(vol(w)*100)/100:1,k=key+'@'+g;
+  if(!urls[k]){for(const o in urls)if(o.startsWith(key+'@')){URL.revokeObjectURL(urls[o]);delete urls[o]}urls[k]=wav(raw[key],g)}
+  return urls[k];
+}
+const SILENT=wav(new Float32Array(SR/4),1);
+function bless(a){if(!a.src){a.src=SILENT;a.play().catch(()=>{})}} // unlock the element inside the tap, before the async work
+
+/* ---------- playback ---------- */
+async function start(a,w,key,make){
+  bless(a);loading=key;render();
+  try{const u=await getUrl(key,make,w);if(loading!==key)return;
+    a.src=u;applyVol();await a.play();paused=false}
+  catch(e){console.warn(e);if(key.startsWith('n-rec-')){toast('这段录音读不出来或太短，请重新录一次。');if(noise===key.slice(2))noise=null}}
+  if(loading===key)loading=null;render();
+}
+function halt(a){a.pause();a.removeAttribute('src');a.load()}
+function playNoise(id){buzz();if(noise===id&&!paused){noise=null;halt(aN);loading=null;render();return}
+  noise=id;if(paused&&music)aM.play().catch(()=>{});start(aN,'n','n-'+id,()=>id.startsWith('rec-')?decodeRec(id):renderNoise(id));if(!id.startsWith('rec-'))prerender();}
+function playSong(ci,si){buzz();const key='s-'+ci+'-'+si;if(music&&music.key===key&&!paused){music=null;halt(aM);loading=null;render();return}
+  const s=CATS[ci].s[si];music={key,name:s.n};if(paused&&noise)aN.play().catch(()=>{});start(aM,'m',key,()=>renderSong(s));}
+const mine=[];
+$('#file').onchange=e=>{for(const f of e.target.files)mine.push({n:f.name.replace(/\.[^.]+$/,''),u:URL.createObjectURL(f)});e.target.value='';render()};
+function playLocal(i){buzz();const key='l-'+i;if(music&&music.key===key&&!paused){music=null;halt(aM);render();return}
+  music={key,name:mine[i].n,local:true};loading=null;aM.src=mine[i].u;applyVol();aM.play().then(()=>{paused=false;render()}).catch(()=>{});render()}
+function applyVol(){const k=fadeK;if(FIXEDVOL){aN.volume=1;aM.volume=1;return}aN.volume=Math.min(1,vol('n')*k);aM.volume=Math.min(1,(music&&music.local?$('#vm').value/100:Math.min(1,vol('m')*1.4))*k)}
+let vT=0;
+function onVol(w){store.set('v'+w,+$('#v'+w).value);applyVol();if(!FIXEDVOL)return;clearTimeout(vT);vT=setTimeout(async()=>{ // iPhone: regenerate at the new level, keep position
+  for(const [a,on,ww] of [[aN,noise,'n'],[aM,music,'m']]){if(!on||ww!==w||(on.local))continue;const key=ww==='n'?'n-'+noise:music.key;if(!raw[key])continue;
+    const t=a.currentTime,u=await getUrl(key,null,ww);if(a.src!==u){a.src=u;a.currentTime=t;if(!paused)a.play().catch(()=>{})}}},350)}
+$('#vn').oninput=()=>onVol('n');$('#vm').oninput=()=>onVol('m');
+function stopAll(){noise=music=null;loading=null;halt(aN);halt(aM);paused=false;setTimer(0);render()}
+function togglePause(){buzz();if(!noise&&!music)return;if(paused){if(noise)aN.play().catch(()=>{});if(music)aM.play().catch(()=>{});paused=false}else{aN.pause();aM.pause();paused=true}render()}
+$('#stopAll').onclick=()=>{buzz();stopAll()};$('#pp').onclick=togglePause;
+// keep the page honest if the system pauses audio (phone call, other app, lock-screen control)
+for(const a of [aN,aM]){a.onpause=()=>{if(a.src&&a.src!==SILENT&&!a.ended&&!loading&&(noise||music)&&aN.paused&&aM.paused){paused=true;render()}};a.onplay=()=>{if(a.src!==SILENT&&paused){paused=false;render()}}}
+
+/* ---------- timer ---------- */
+const TIMES=[0,15,30,45,60,90];
+function setTimer(m){tSel=m;fadeK=1;clearInterval(tId);timerEnd=m?Date.now()+m*60000:0;if(m)tId=setInterval(tick,1000);applyVol();tick();drawTimers()}
+function tick(){if(!timerEnd){$('#left').textContent=status2();return}const s=Math.max(0,Math.round((timerEnd-Date.now())/1000));
+  $('#left').textContent=`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')} 后渐渐关闭`;
+  if(s<=30&&!FIXEDVOL){fadeK=s/30;applyVol()}
+  if(s===0){const keep=tSel;stopAll();tSel=0;drawTimers();$('#left').textContent=`已按定时 ${keep} 分钟关闭`}}
+function drawTimers(){$('#timers').innerHTML=TIMES.map(m=>`<button class="chip${m===tSel?' sel':''}" data-m="${m}" aria-pressed="${m===tSel}">${m?m+' 分钟':'不定时'}</button>`).join('')}
+$('#timers').onclick=e=>{const b=e.target.closest('[data-m]');if(b){buzz();setTimer(+b.dataset.m)}};
+
+/* ---------- screen, lock screen, night mode ---------- */
+async function keepAwake(on){try{if(on&&!wake&&navigator.wakeLock&&document.visibilityState==='visible'){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>wake=null)}else if(!on&&wake){await wake.release();wake=null}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')keepAwake(!!(noise||music)&&!paused)});
+const ms='mediaSession' in navigator?navigator.mediaSession:null;
+if(ms){try{ms.setActionHandler('play',()=>{if(paused)togglePause()});ms.setActionHandler('pause',()=>{if(!paused)togglePause()});ms.setActionHandler('stop',stopAll)}catch(e){}}
+function buzz(){try{navigator.vibrate&&navigator.vibrate(8)}catch(e){}}
+const night=$('#night');let nT=0,lastTap=0;
+$('#dark').onclick=()=>{buzz();night.classList.add('show','hint');clearTimeout(nT);nT=setTimeout(()=>night.classList.remove('hint'),2500)};
+night.addEventListener('click',()=>{const now=Date.now();if(now-lastTap<450){night.classList.remove('show');lastTap=0;return}lastTap=now;night.classList.add('hint');clearTimeout(nT);nT=setTimeout(()=>night.classList.remove('hint'),2000)});
+
+/* ---------- prerender the other noises quietly so later taps are instant ---------- */
+let pre=false;
+function prerender(){if(pre)return;pre=true;const ids=NOISES.map(n=>'n-'+n.id);let i=0;
+  const next=()=>{while(i<ids.length&&raw[ids[i]])i++;if(i>=ids.length)return;const id=ids[i].slice(2);
+    renderNoise(id).then(d=>{raw['n-'+id]=raw['n-'+id]||d;setTimeout(next,400)}).catch(()=>{})};setTimeout(next,1500)}
+
+/* ---------- real recordings: kept in this browser with IndexedDB ---------- */
+const RECS=[
+ {id:'rec-shush',n:'我自己的唏嘘声',tip:'手机离嘴 20 厘米左右，对着它连续“嘘——嘘——”20–30 秒，中间自然换气。'},
+ {id:'rec-dryer',n:'家里的吹风机',tip:'打开吹风机（建议用冷风档），手机放在 1 米左右，录 20–30 秒。'}];
+const nameOf=id=>(NOISES.find(n=>n.id===id)||RECS.find(n=>n.id===id)).n;
+const recs={};let recSt=null,delAsk=null,delT=0,pendingSlot=null,toastT=0;
+const idb=(()=>{let p;const open=()=>p||(p=new Promise((res,rej)=>{const r=indexedDB.open('bsb',1);r.onupgradeneeded=()=>r.result.createObjectStore('rec');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}));
+  const tx=(m,f)=>open().then(db=>new Promise((res,rej)=>{const t=db.transaction('rec',m),q=f(t.objectStore('rec'));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)}));
+  return {get:k=>tx('readonly',s=>s.get(k)),put:(k,v)=>tx('readwrite',s=>s.put(v,k)),del:k=>tx('readwrite',s=>s.delete(k))}})();
+function toast(t,ms=3500){const el=$('#toast');el.textContent=t;el.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('show'),ms)}
+function forget(id){const k='n-'+id;delete raw[k];for(const o in urls)if(o.startsWith(k+'@')){URL.revokeObjectURL(urls[o]);delete urls[o]}}
+async function saveRec(id,v){recs[id]=v;forget(id);if(noise===id){noise=null;halt(aN)}try{await idb.put(id,v)}catch(e){toast('录音可以播放，但这台手机的浏览器没能保存，下次打开需要重录。')}render()}
+async function decodeRec(id){ // decode, trim the button clicks, loudness-match, and crossfade into a smooth loop
+  const ab=await recs[id].blob.arrayBuffer(),oc=new OfflineAudioContext(1,1,SR);
+  const b=await new Promise((res,rej)=>{const p=oc.decodeAudioData(ab,res,rej);if(p&&p.then)p.then(res,rej)});
+  let d=new Float32Array(b.length);for(let ch=0;ch<b.numberOfChannels;ch++){const x=b.getChannelData(ch);for(let i=0;i<d.length;i++)d[i]+=x[i]/b.numberOfChannels}
+  const cut=Math.floor(SR*.35);if(d.length>cut*4)d=d.slice(cut,d.length-cut);
+  if(d.length<SR*2)throw new Error('short');
+  const X=Math.min(SR,Math.floor(d.length/4)),n=d.length-X,out=d.slice(0,n);
+  for(let i=0;i<X;i++){const k=i/X;out[i]=d[i]*Math.sqrt(k)+d[n+i]*Math.sqrt(1-k)}
+  return norm(out,'rms',.12);
+}
+async function startRec(id){
+  if(recSt){if(recSt.id===id)stopRec();return}
+  if(!navigator.mediaDevices||!window.MediaRecorder){toast('这个浏览器不支持录音，可以用“导入文件”导入手机录音机录好的声音。',5000);return}
+  let stream;
+  // noise suppression would erase a shush, so all voice processing is switched off
+  try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}
+  catch(e){toast(location.protocol==='https:'?'没有麦克风权限：请在浏览器地址栏左侧的设置里允许使用麦克风。':'录音需要用 https 网址打开（例如部署后的 Netlify 网址）。',5500);return}
+  if(noise||music){aN.pause();aM.pause();paused=true}
+  const chunks=[],mr=new MediaRecorder(stream);
+  mr.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+  mr.onstop=async()=>{stream.getTracks().forEach(t=>t.stop());clearInterval(recSt.iv);const dur=Math.round((Date.now()-recSt.t0)/1000);recSt=null;
+    if(dur<4){toast('录得太短了，请至少录 5 秒。');render();return}
+    await saveRec(id,{blob:new Blob(chunks,{type:mr.mimeType||chunks[0]&&chunks[0].type||'audio/webm'}),dur,src:'mic',at:Date.now()});toast('录好了！点“▶ 播放”试听，会自动循环。')};
+  mr.start(250);recSt={id,mr,t0:Date.now(),iv:setInterval(()=>{if(Date.now()-recSt.t0>=60000)stopRec();else render()},500)};buzz();render();
+}
+function stopRec(){if(recSt&&recSt.mr.state!=='inactive')recSt.mr.stop()}
+$('#recs').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.rp){if(!recs[d.rp])return;playNoise(d.rp)}
+  else if(d.rr)startRec(d.rr);
+  else if(d.rf){pendingSlot=d.rf;$('#recfile').click()}
+  else if(d.rd){if(delAsk!==d.rd){delAsk=d.rd;clearTimeout(delT);delT=setTimeout(()=>{delAsk=null;render()},3000);render();return}
+    delAsk=null;if(noise===d.rd){noise=null;halt(aN)}delete recs[d.rd];forget(d.rd);idb.del(d.rd).catch(()=>{});render()}};
+$('#recfile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f&&pendingSlot)saveRec(pendingSlot,{blob:f,src:'file',at:Date.now()}).then(()=>toast('导入好了，点“▶ 播放”试听。'))};
+for(const r of RECS)idb.get(r.id).then(v=>{if(v&&v.blob){recs[r.id]=v;render()}}).catch(()=>{});
+
+/* ---------- drawing ---------- */
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const EQ='<span class="eq"><i></i><i></i><i></i></span>';
+function status2(){return !noise&&!music?'选一个声音开始吧':paused?'已暂停':'正在播放'}
+function render(){
+  const ld=k=>loading===k?' load':'';
+  $('#noises').innerHTML=NOISES.map(n=>{const on=noise===n.id;return `<button class="tile${on?' on':''}${ld('n-'+n.id)}" data-n="${n.id}" aria-pressed="${on}"><b>${n.n}</b><small>${n.d}</small>${EQ}</button>`}).join('');
+  $('#recs').innerHTML=RECS.map(r=>{const has=recs[r.id],on=noise===r.id,live=recSt&&recSt.id===r.id,busy=recSt&&!live,sec=live?Math.floor((Date.now()-recSt.t0)/1000):0;
+    const st=live?'正在录音… 最长 60 秒，再点一次结束':has?('已保存'+(has.dur?' · '+has.dur+' 秒':'')+(has.src==='file'?' · 导入的文件':'')+(on?' · 正在播放':'')):r.tip;
+    return `<div class="rc${on?' on':''}${ld('n-'+r.id)}"><b>${r.n}</b><span class="st">${esc(st)}</span><div class="rb">`+
+      (has?`<button class="chip play${on?' sel':''}" data-rp="${r.id}" ${busy||live?'disabled':''}>${on?'停止播放':'▶ 播放'}</button>`:'')+
+      `<button class="chip${live?' live':''}" data-rr="${r.id}" ${busy?'disabled':''}>${live?`结束录音 0:${String(sec).padStart(2,'0')}`:has?'重新录':'● 开始录音'}</button>`+
+      `<button class="chip" data-rf="${r.id}" ${recSt?'disabled':''}>导入文件</button>`+
+      (has?`<button class="chip" data-rd="${r.id}" ${recSt?'disabled':''}>${delAsk===r.id?'确定删除？':'删除'}</button>`:'')+`</div></div>`}).join('');
+  $('#tabs').innerHTML=CATS.map((c,i)=>`<button class="chip${i===tab?' sel':''}" role="tab" aria-selected="${i===tab}" data-t="${i}">${c.n}</button>`).join('');
+  $('#songs').innerHTML=CATS[tab].s.map((s,i)=>{const k='s-'+tab+'-'+i,on=music&&music.key===k;return `<button class="song${on?' on':''}${ld(k)}" data-s="${i}" aria-pressed="${!!on}"><span class="pl"></span><span class="tx"><b>${s.n}</b><small>${s.d}</small></span>${on?EQ:''}</button>`}).join('');
+  $('#mine').innerHTML=mine.map((m,i)=>{const on=music&&music.key==='l-'+i;return `<button class="song${on?' on':''}" data-l="${i}" aria-pressed="${!!on}"><span class="pl"></span><span class="tx"><b>${esc(m.n)}</b><small>本机文件 · 循环播放</small></span>${on?EQ:''}</button>`}).join('');
+  const parts=[];if(noise)parts.push(nameOf(noise));if(music)parts.push(music.name);
+  const title=parts.join(' ＋ ');
+  $('#now').querySelector('b').textContent=title||'还没有播放';if(!timerEnd)$('#left').textContent=loading?'正在准备声音…':status2();
+  const on=parts.length>0;document.body.classList.toggle('on',on&&!paused);document.body.classList.toggle('paused',paused);
+  $('#pp').disabled=$('#stopAll').disabled=!on;$('#pp').textContent=paused?'继续':'暂停';
+  keepAwake(on&&!paused);
+  if(ms){try{ms.metadata=on?new MediaMetadata({title,artist:'东东宝宝哄睡声音盒',artwork:[{src:'icon-512.png',sizes:'512x512',type:'image/png'}]}):null;ms.playbackState=on?(paused?'paused':'playing'):'none'}catch(e){}}
+}
+$('#noises').onclick=e=>{const b=e.target.closest('[data-n]');if(b)playNoise(b.dataset.n)};
+$('#tabs').onclick=e=>{const b=e.target.closest('[data-t]');if(b){tab=+b.dataset.t;store.set('tab',tab);render();$('#tabs').querySelector('.sel').scrollIntoView({inline:'center',block:'nearest',behavior:'smooth'})}};
+$('#songs').onclick=e=>{const b=e.target.closest('[data-s]');if(b)playSong(tab,+b.dataset.s)};
+$('#mine').onclick=e=>{const b=e.target.closest('[data-l]');if(b)playLocal(+b.dataset.l)};
+if(tab>=CATS.length)tab=0;
+drawTimers();render();
+let deferred=null;const inst=$('#inst');
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;inst.hidden=false});
+inst.onclick=async()=>{if(!deferred)return;deferred.prompt();try{await deferred.userChoice}catch(e){}deferred=null;inst.hidden=true};
+window.addEventListener('appinstalled',()=>{inst.hidden=true;deferred=null});
+if('serviceWorker' in navigator&&location.protocol==='https:'){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}
+}
+</script>
+</body>
+</html>
